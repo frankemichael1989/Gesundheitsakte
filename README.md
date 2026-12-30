@@ -8,7 +8,7 @@ Verlauf von Erkrankungen und die eigene Gesundheitsakte: Tageseinträge, Arztbri
 Die App stellt keine Diagnose und berechnet keine Dosis. Die Vorlagen sind nicht medizinisch geprüft.
 
 ## Noch nicht an echten Geräten geprüft
-Google-Anmeldung, Kamera, Lesen des Strichcodes auf einem echten Medikationsplan (der Aufbau ist nicht gegen die KBV-Spezifikation abgeglichen) und Texterkennung von echten Ausdrucken.
+Google-Anmeldung, Kamera, Lesen des Strichcodes auf einem echten Medikationsplan (nach KBV-Spezifikation 2.8 gebaut; Einheitencodes werden nicht übersetzt) und Texterkennung von echten Ausdrucken.
 
 ## Für Änderungen am Code
 - `npm test` prüft die Logik, `node tests/e2e.mjs` die Oberfläche (braucht Playwright).

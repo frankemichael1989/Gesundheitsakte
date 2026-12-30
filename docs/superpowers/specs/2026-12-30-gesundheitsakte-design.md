@@ -181,5 +181,6 @@ Jeder Abschnitt wird mit automatischen Tests und Bildschirmprüfung für Handy, 
 - Eigenes Google-Projekt und Repository, getrennt von deinen anderen Apps.
 - Die Vorlagen sind nur zum Teil durch die Recherche belegt, der Rest stammt aus meinem Fachwissen und ist nicht medizinisch geprüft. Lass die für euch wichtigen von der Praxis ansehen.
 - Die Details zum Strichcode des Medikationsplans sind **nicht nachgeprüft** (die Spezifikation der KBV war von hier nicht erreichbar). Manche Pläne enthalten nach meinem Wissen je Medikament nur die Pharmazentralnummer ohne Namen. Dann ergänzt man den Namen einmal selbst, und die App merkt ihn sich. Das wird mit einem echten Plan getestet.
+- Nachtrag: Der Strichcode-Leser wurde danach gegen die KBV-Spezifikation BMP 2.8 abgeglichen. Die Schlüsseltabellen für Einheiten und Formen liegen nicht vor.
 - „Ablaufdatum“ habe ich als Ende der Einnahme verstanden.
 - Verschlüsselte Arztbriefe lassen sich nicht direkt in Google Drive öffnen, nur in der App.

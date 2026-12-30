@@ -78,3 +78,4 @@ input[type=range]{padding:0}
 #lock{position:fixed;inset:0;background:var(--bg);z-index:8;overflow:auto;padding:20px;max-width:none}#lock[hidden]{display:none}
 #lock>*{max-width:520px;margin-left:auto;margin-right:auto}
 .recovery{font-family:ui-monospace,monospace;font-size:18px;font-weight:700;letter-spacing:1px;word-break:break-all;background:var(--fill);border-radius:10px;padding:12px;margin:10px 0}
+.scanrow .only-temp{display:none}.scanrow[data-kind=temp] .only-temp{display:block}
