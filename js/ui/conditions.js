@@ -1,11 +1,11 @@
 import { store } from '../store.js';
 import { alive, upsert, uid } from '../core/model.js';
-import { TEMPLATES, newCondition } from '../core/templates.js';
+import { TEMPLATES, newCondition, BODY } from '../core/templates.js';
 import { esc, $, nice } from './dom.js';
 import { currentMeds, doseText } from './meds.js';
 
 const BACKGROUND = [['diagnosis', 'Diagnose'], ['since', 'Seit wann'], ['doctor', 'Behandelnde Praxis'], ['therapies', 'Therapien'], ['history', 'Vorgeschichte'], ['questions', 'Fragen für den Arzt']];
-const TYPES = [['scale', 'Skala 0–10'], ['choice', 'Auswahl (eine)'], ['multi', 'Auswahl (mehrere)'], ['yesno', 'Ja / Nein'], ['number', 'Zahl mit Einheit'], ['text', 'Text']];
+const TYPES = [['scale', 'Skala 0–10'], ['choice', 'Auswahl (eine)'], ['multi', 'Auswahl (mehrere)'], ['yesno', 'Ja / Nein'], ['number', 'Zahl mit Einheit'], ['text', 'Text'], ['bodymap', 'Körperbild'], ['photo', 'Foto']];
 const find = id => alive(store.db.conditions).find(c => c.id === id);
 const update = (id, fn) => store.change(db => { const c = structuredClone(find(id)); fn(c); upsert(db, 'conditions', c); });
 
@@ -54,7 +54,8 @@ export const actions = {
     const options = [...new Set(extra.split(',').map(s => s.trim()).filter(Boolean))];
     if (!label) return alert('Bitte eine Bezeichnung eingeben.'), false;
     if ((type === 'choice' || type === 'multi') && options.length < 2) return alert('Bitte mindestens zwei Antworten eingeben.'), false;
-    update(params.id, c => c.fields.push({ key: 'own_' + uid(), label, type, ...(type === 'choice' || type === 'multi' ? { options } : {}), ...(type === 'number' ? { unit: extra } : {}) }));
+    const map = type === 'bodymap';
+    update(params.id, c => c.fields.push({ key: 'own_' + uid(), label, type: map ? 'multi' : type, ...(type === 'choice' || type === 'multi' ? { options } : map ? { options: BODY.split('|') } : {}), ...(type === 'number' ? { unit: extra } : {}) }));
   },
   archive: (el, { params }) => update(params.id, c => { c.archived = !c.archived; }),
 };

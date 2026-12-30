@@ -5,6 +5,7 @@ import { docPdf, germanDate } from '../core/pdf.js';
 import { esc, $, localDay } from './dom.js';
 import { option, input, values, head, needPerson } from './akte.js';
 import { deliver } from './deliver.js';
+import { hydrate } from './photos.js';
 
 export const GROUPS = [['permanent', 'Dauermedikation'], ['prn', 'Bedarfsmedikation'], ['temp', 'Befristet']];
 export const currentMeds = () => snapshot(store.db.medChanges, localDay());
@@ -27,7 +28,7 @@ export function render(main) {
       return rows.length ? `<div class="card"><h3>${label}</h3>${rows.map(m => `<div class="row"><div><b>${esc(title(m))}</b><div class="sub">${esc([m.reason, medDetails(m)].filter(Boolean).join(' · '))}</div></div><div style="text-align:right"><b>${esc(doseText(m))}</b><br><button class="link" data-act="edit-med" data-id="${m.medKey}">Ändern</button></div></div>`).join('')}</div>` : '';
     }).join('') || '<div class="card"><p class="sub">Noch keine Medikamente.</p></div>'}
     ${later.length ? `<div class="card"><h3>Gilt erst später</h3>${later.map(c => `<div class="row"><div>${esc(germanDate(c.date))}: ${esc(c.data ? title(c.data) : 'Absetzen')}</div></div>`).join('')}</div>` : ''}
-    <button class="btn full" data-act="new-med">+ Medikament</button><button class="btn g full" data-act="med-pdf">PDF für den Arzt</button><button class="btn g full" data-act="med-pdf" data-history="1">PDF mit Verlauf</button>`;
+    <button class="btn full" data-act="go" data-view="medscan">Arztplan einlesen</button><button class="btn g full" data-act="new-med">+ Medikament</button><button class="btn g full" data-act="med-pdf">PDF für den Arzt</button><button class="btn g full" data-act="med-pdf" data-history="1">PDF mit Verlauf</button>`;
 }
 
 const changesOf = key => store.db.medChanges.filter(c => c.medKey === key && !c.deleted).sort((a, b) => (a.date + a.created < b.date + b.created ? -1 : 1));
@@ -52,6 +53,9 @@ export function renderForm(main, { id }) {
   $('[name=kind]', main).onchange = e => { $('.medform', main).dataset.kind = e.target.value; };
 }
 
+const planPhotos = date => [...new Set(changes(date).flatMap(c => c.photos || []))];
+const changes = date => store.db.medChanges.filter(c => !c.deleted && c.date === date);
+
 export function renderHistory(main) {
   const changes = store.db.medChanges, dates = changeDates(changes, localDay());
   const line = m => `${title(m)}: ${doseText(m)}`;
@@ -60,7 +64,8 @@ export function renderHistory(main) {
   main.innerHTML = head('Verlauf der Medikation', 'meds', 'Plan') + (blocks.map(b => `<div class="card"><h3>${germanDate(b.date)}</h3>
     ${b.added.map(m => `<p><b>Neu:</b> ${esc(line(m))}</p>`).join('')}
     ${b.changed.map(c => `<p><b>Geändert:</b> ${esc(line(c.before))} → ${esc(line(c.after))}</p>`).join('')}
-    ${b.stopped.map(m => `<p><b>Beendet:</b> ${esc(title(m))}</p>`).join('')}</div>`).join('') || '<div class="card"><p class="sub">Noch kein Verlauf.</p></div>');
+    ${b.stopped.map(m => `<p><b>Beendet:</b> ${esc(title(m))}</p>`).join('')}${planPhotos(b.date).map(id => `<img class="planphoto" data-photo="${id}" alt="Foto des Arztplans">`).join('')}</div>`).join('') || '<div class="card"><p class="sub">Noch kein Verlauf.</p></div>');
+  hydrate(main);
 }
 
 export function allergyBlocks() {

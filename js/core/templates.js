@@ -7,9 +7,10 @@ const M = (key, label, options) => ({ key, label, type: 'multi', options: option
 const Y = (key, label) => ({ key, label, type: 'yesno' });
 const N = (key, label, unit, extra) => ({ key, label, type: 'number', unit, ...extra });
 const T = (key, label) => ({ key, label, type: 'text' });
+const P = (key, label) => ({ key, label, type: 'photo' });
 const main = f => ({ ...f, main: true }); // dieser Wert steht auf der Kachel und später im Verlauf
 
-const BODY = 'Kopf|Nacken|Schulter links|Schulter rechts|Arm links|Arm rechts|Hand links|Hand rechts|Brust|Bauch|oberer Rücken|unterer Rücken|Hüfte links|Hüfte rechts|Knie links|Knie rechts|Fuß links|Fuß rechts';
+export const BODY = 'Kopf|Nacken|Schulter links|Schulter rechts|Arm links|Arm rechts|Hand links|Hand rechts|Brust|Bauch|oberer Rücken|unterer Rücken|Hüfte links|Hüfte rechts|Knie links|Knie rechts|Fuß links|Fuß rechts';
 const JOINTS = 'Finger links|Finger rechts|Handgelenk links|Handgelenk rechts|Ellenbogen links|Ellenbogen rechts|Schulter links|Schulter rechts|Knie links|Knie rechts|Sprunggelenk links|Sprunggelenk rechts|Zehen links|Zehen rechts';
 const body = M('body', 'Wo? (Körperregion)', BODY);
 const pain = main(S('pain', 'Schmerzstärke'));
@@ -71,7 +72,7 @@ export const TEMPLATES = [
   tpl('crohn', 'Morbus Crohn / Colitis', G4, main(N('stoolsDay', 'Stühle am Tag', 'Mal')), N('stoolsNight', 'Stühle in der Nacht', 'Mal'), M('blood', 'Beimengung', 'Blut|Schleim'), Y('urgency', 'Starker Drang'),
     S('belly', 'Bauchschmerz'), N('temp', 'Temperatur', '°C'), N('weight', 'Gewicht', 'kg'), Y('flare', 'Schub')),
   tpl('blase', 'Blase', G4, N('drink', 'Trinkmenge', 'ml'), main(N('voids', 'Toilettengänge', 'Mal')), N('voidsNight', 'davon nachts', 'Mal'), S('urge', 'Harndrang'), C('leak', 'Harnverlust', 'nein|Tropfen|viel'), S('pain', 'Schmerzen'), Y('bloodUrine', 'Blut im Urin')),
-  tpl('haut', 'Haut', G4, main(S('itch', 'Juckreiz')), M('skinSigns', 'Hautbild', 'Rötung|Trockenheit|Nässen|Schuppung|Bläschen'), body, T('care', 'Pflege / Salbe'), T('trigger', 'Kontakt / Auslöser')),
+  tpl('haut', 'Haut', G4, main(S('itch', 'Juckreiz')), M('skinSigns', 'Hautbild', 'Rötung|Trockenheit|Nässen|Schuppung|Bläschen'), body, T('care', 'Pflege / Salbe'), T('trigger', 'Kontakt / Auslöser'), P('photo', 'Foto der Haut')),
   tpl('zyklus', 'Zyklus / Endometriose', G4, C('bleeding', 'Blutung', 'keine|Schmierblutung|leicht|mittel|stark'), N('cycleDay', 'Zyklustag', ''), pain, body, M('painWhen', 'Schmerz bei', 'Stuhlgang|Wasserlassen|Verkehr'),
     M('symptoms', 'Beschwerden', 'Übelkeit|Blähbauch|Brustspannen|Müdigkeit'), S('mood', 'Stimmungstief'), acute),
   tpl('wechseljahre', 'Wechseljahre', G4, main(N('flashes', 'Hitzewallungen', 'Mal')), Y('nightSweat', 'Nachtschweiß'), S('sleepProblems', 'Schlafprobleme'), S('mood', 'Stimmungstief'), Y('palpitations', 'Herzklopfen'), Y('dryness', 'Trockenheit'), Y('bleeding', 'Blutung'), T('hormone', 'Hormonpräparat')),
@@ -82,7 +83,7 @@ export const TEMPLATES = [
   tpl('ms', 'Multiple Sklerose', G5, C('relapse', 'Schub', 'nein|neue Zeichen|verstärkte Zeichen'), M('affected', 'Betroffen', 'Gehen|Sehen|Gefühl|Kraft|Blase'), main(S('fatigue', 'Erschöpfung')), Y('heat', 'Wärmeempfindlich'), T('therapy', 'Therapie'), T('side_effects', 'Nebenwirkungen')),
   tpl('schwindel', 'Schwindel und Tinnitus', G5, C('vertigo', 'Schwindelart', 'kein|Drehschwindel|Schwankschwindel|Benommenheit'), main(S('strength', 'Stärke')), C('duration', 'Dauer', 'Sekunden|Minuten|Stunden|dauerhaft'), C('tinnitusSide', 'Ohrgeräusch', 'kein|links|rechts|beide'), S('loudness', 'Lautstärke'), S('burden', 'Belastung'), Y('hearing', 'Hörminderung'), T('trigger', 'Auslöser')),
   tpl('erschoepfung', 'Erschöpfung / Long Covid', G5, main(S('exhaustion', 'Erschöpfung')), S('energy', 'Energie'), S('loadBody', 'Körperliche Belastung'), S('loadMind', 'Geistige Belastung'), Y('pem', 'Verschlechterung 6–48 h nach Belastung'), S('brainfog', 'Konzentrationsprobleme'), M('circulation', 'Kreislauf', 'Herzrasen|Schwindel|Atemnot'), N('breaks', 'Ruhepausen', 'Mal')),
-  tpl('nachop', 'Nach OP / Nebenwirkungen', G5, main(pain), N('temp', 'Temperatur', '°C'), M('wound', 'Wunde', 'Rötung|Schwellung|Sekret|Wärme'), S('nausea', 'Übelkeit'), C('appetite', 'Appetit', 'weniger|normal|mehr'), S('mobility', 'Mobilität'), acute),
+  tpl('nachop', 'Nach OP / Nebenwirkungen', G5, main(pain), N('temp', 'Temperatur', '°C'), M('wound', 'Wunde', 'Rötung|Schwellung|Sekret|Wärme'), S('nausea', 'Übelkeit'), C('appetite', 'Appetit', 'weniger|normal|mehr'), S('mobility', 'Mobilität'), acute, P('photo', 'Foto der Wunde')),
   tpl('infekt', 'Akuter Infekt', G5, main(N('temp', 'Fieber', '°C')), M('symptoms', 'Beschwerden', 'Husten|Schnupfen|Halsschmerz|Gliederschmerz|Kopfschmerz|Durchfall|Erbrechen'), N('drink', 'Trinkmenge', 'ml'), T('med', 'Medikamente'), acute),
   tpl('custom', 'Eigene Erkrankung', G5),
 ];

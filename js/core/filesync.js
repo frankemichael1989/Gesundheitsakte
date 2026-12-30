@@ -1,26 +1,28 @@
-// Dateien der Arztbriefe. Hochladen nur einmal, nie überschreiben; Löschen nur nach Nutzer-Löschmarke.
-export const pendingFiles = db => (db.letters || []).some(l => (l.deleted ? l.driveId && !l.trashed : !l.driveId));
+// Dateien (Arztbriefe und Fotos). Hochladen nur einmal, nie überschreiben; Löschen nur nach Nutzer-Löschmarke.
+export const FILE_COLLS = ['letters', 'photos'];
+const records = db => FILE_COLLS.flatMap(coll => (db[coll] || []).map(record => ({ coll, record })));
+export const pendingFiles = db => records(db).some(({ record: r }) => (r.deleted ? r.driveId && !r.trashed : !r.driveId));
 
 export async function syncFiles({ api, db, files, change }) {
-  const remote = await api.listLetters(); // Brief-ID -> Drive-ID
-  const patch = (id, values) => change(d => { const l = d.letters.find(x => x.id === id); Object.assign(l, values, { updatedAt: Date.now() }); });
+  const remote = await api.listLetters(); // Datensatz-ID -> Drive-ID
+  const patch = (coll, id, values) => change(d => { const r = d[coll].find(x => x.id === id); Object.assign(r, values, { updatedAt: Date.now() }); });
   const missing = [];
-  for (const letter of [...db().letters]) {
-    const driveId = letter.driveId || remote.get(letter.id);
-    if (letter.deleted) {
-      await files.remove(letter.id);
-      if (driveId && !letter.trashed) {
-        if (remote.has(letter.id)) await api.trash(driveId);
-        patch(letter.id, { driveId, trashed: true });
+  for (const { coll, record } of records(db())) {
+    const driveId = record.driveId || remote.get(record.id);
+    if (record.deleted) {
+      await files.remove(record.id);
+      if (driveId && !record.trashed) {
+        if (remote.has(record.id)) await api.trash(driveId);
+        patch(coll, record.id, { driveId, trashed: true });
       }
       continue;
     }
-    const local = await files.get(letter.id);
-    if (!letter.driveId) {
-      if (driveId) patch(letter.id, { driveId });
-      else if (local) patch(letter.id, { driveId: await api.upload(letter, local) });
-    } else if (!remote.has(letter.id)) missing.push(letter.id);
-    else if (!local) await files.put(letter.id, await api.download(remote.get(letter.id)));
+    const local = await files.get(record.id);
+    if (!record.driveId) {
+      if (driveId) patch(coll, record.id, { driveId });
+      else if (local) patch(coll, record.id, { driveId: await api.upload(record, local, coll) });
+    } else if (!remote.has(record.id)) missing.push(record.id);
+    else if (!local) await files.put(record.id, await api.download(remote.get(record.id)));
   }
   return { missing };
 }

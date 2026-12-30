@@ -227,4 +227,60 @@ try {
   assert.equal([...files.values()][0], before);
   assert.equal(files.size, 1);
   console.log('ok abgleich');
+
+  // Körperbild, Fotos, Plan einlesen
+  {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
+    await ctx.route(/accounts\.google\.com/, r => r.abort());
+    await ctx.addInitScript(() => {
+      window.BarcodeDetector = class { async detect() { return window.code ? [{ rawValue: window.code }] : []; } };
+    });
+    const p = await ctx.newPage(), errors = [];
+    p.on('pageerror', e => errors.push(e.message)); p.on('dialog', d => d.accept());
+    p.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) errors.push(m.text()); });
+    await p.goto(url);
+    await p.click('nav [data-view=more]'); await p.click('#main [data-view=conditions]'); await p.click('[data-act=new-condition]');
+    await p.selectOption('[name=template]', 'haut'); await p.click('[data-act=create-condition]');
+    await p.click('nav [data-view=today]'); await p.click('.tile [data-act=entry]');
+    await p.click('.region[data-value="Knie links"]'); await p.click('.region[data-value="Bauch"]');
+    assert.match(await p.textContent('.picked'), /Bauch, Knie links/);
+    const picture = async text => Buffer.from(await p.evaluate(t => { const c = Object.assign(document.createElement('canvas'), { width: 1200, height: 500 }), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 1200, 500); g.fillStyle = '#000'; g.font = '44px Arial'; t.forEach((l, i) => g.fillText(l, 40, 90 + i * 90)); return c.toDataURL('image/png').split(',')[1]; }, text), 'base64');
+    await p.locator('.photoinput').last().setInputFiles({ name: 'haut.png', mimeType: 'image/png', buffer: await picture(['Haut']) });
+    await p.waitForSelector('.thumb img[src]');
+    if (shots) await p.screenshot({ path: `${shots}/koerperbild.png`, fullPage: true });
+    await p.click('button.btn.full[data-act=save-entry]');
+    await p.waitForSelector('.tile');
+    const db = () => p.evaluate(() => JSON.parse(localStorage.getItem('ga.db')));
+    assert.equal((await db()).photos.length, 1);
+    assert.deepEqual((await db()).entries[0].values.body, ['Bauch', 'Knie links']);
+
+    await p.click('nav [data-view=akte]'); await p.click('[data-view=meds]'); await p.click('[data-view=medscan]');
+    await p.evaluate(() => { window.code = '<MP v="027" l="de-DE"><P b="19800101"/><A t="20260105"/><S><M p="1" a="Glucophage" m="1" v="1" r="Zucker"><W w="Metformin" s="1000 mg"/></M><M p="2" m="1"/></S></MP>'; });
+    await p.setInputFiles('#planpick', { name: 'plan.png', mimeType: 'image/png', buffer: await picture(['Plan']) });
+    await p.waitForSelector('.scanrow');
+    assert.equal(await p.locator('.scanrow.unsure').count(), 1);
+    await p.locator('.scanrow').nth(1).locator('[data-f=name]').fill('Ramipril');
+    await p.click('[data-act=save-scan]'); await p.waitForSelector('[data-act=new-med]');
+    assert.match(await p.textContent('#main'), /Glucophage[\s\S]*Ramipril/);
+    assert.equal((await db()).medChanges.length, 2);
+
+    // derselbe Plan noch einmal: nichts doppelt
+    await p.click('[data-view=medscan]');
+    await p.setInputFiles('#planpick', { name: 'plan.png', mimeType: 'image/png', buffer: await picture(['Plan']) });
+    await p.waitForSelector('.scanrow'); await p.click('[data-act=save-scan]'); await p.waitForSelector('[data-act=new-med]');
+    assert.equal((await db()).medChanges.length, 2);
+
+    // ohne Strichcode: echte Texterkennung
+    await p.evaluate(() => { window.code = ''; });
+    await p.click('[data-view=medscan]');
+    await p.setInputFiles('#planpick', { name: 'plan.png', mimeType: 'image/png', buffer: await picture(['Medikationsplan', 'Metformin 1000 mg   1 - 0 - 1 - 0', 'Ramipril 5 mg   1 - 0 - 0']) });
+    await p.click('[data-act=ocr]');
+    await p.waitForSelector('.scanrow', { timeout: 90000 });
+    assert.equal(await p.locator('.scanrow [data-f=name]').first().inputValue(), 'Metformin');
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Querscrollen beim Einlesen');
+    if (shots) await p.screenshot({ path: `${shots}/einlesen.png`, fullPage: true });
+    assert.deepEqual(errors, []);
+    await ctx.close();
+    console.log('ok erfassen');
+  }
 } finally { await browser.close(); server.close(); }

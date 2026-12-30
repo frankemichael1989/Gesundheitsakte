@@ -3,6 +3,7 @@ import { alive, upsert, remove, uid } from '../core/model.js';
 import { hints } from '../core/hints.js';
 import { esc, $, localDay, localTime, notice } from './dom.js';
 import { fieldHtml, readFields } from './fields.js';
+import { hydrate, addPhotos, commitPhotos } from './photos.js';
 
 export const DAY_FIELDS = [
   { key: 'sleepHours', label: 'Schlafdauer', type: 'number', unit: 'Stunden' },
@@ -25,7 +26,11 @@ export function render(main, { conditionId, entryId }) {
     + c.fields.filter(f => !f.off).map(f => fieldHtml(f, values[f.key], store.db.settings)).join('')
     + `<div class="card"><label>Notiz<textarea name="note" rows="2">${esc(e?.note)}</textarea></label><label>Private Notiz (kommt in keinen Bericht)<textarea name="private" rows="2">${esc(e?.privateNote)}</textarea></label></div>
     <button class="btn full" data-act="save-entry">Sichern</button>${e ? '<button class="btn g full" data-act="delete-entry">Eintrag löschen</button>' : ''}`;
+  hydrate(main);
+  for (const input of main.querySelectorAll('.photoinput')) input.onchange = () => addPhotos(input);
 }
+
+const photoIds = (fields, values) => fields.filter(f => f.type === 'photo').flatMap(f => values?.[f.key] || []);
 
 export function renderDay(main) {
   const values = store.db.days.find(d => d.date === localDay() && !d.deleted)?.values || {};
@@ -39,7 +44,7 @@ function collect(main) {
 }
 
 export const actions = {
-  'save-entry': (el, { main, params, back }) => {
+  'save-entry': async (el, { main, params, back }) => {
     const values = collect(main); if (!values) return;
     const condition = alive(store.db.conditions).find(c => c.id === params.conditionId);
     const old = alive(store.db.entries).find(x => x.id === params.entryId);
@@ -47,12 +52,17 @@ export const actions = {
     for (const f of condition.fields) if (f.off && old?.values?.[f.key] != null) values[f.key] = old.values[f.key];
     const entry = { id: old?.id || uid(), conditionId: condition.id, at: $('[name=at]', main).value || localTime(), values, none: false, note: $('[name=note]', main).value.trim(), privateNote: $('[name=private]', main).value.trim() };
     const found = hints(store.db, condition, entry);
+    await commitPhotos(photoIds(condition.fields, old?.values), photoIds(condition.fields, values));
     store.change(db => upsert(db, 'entries', entry));
     back();
     if (found.length) notice(found);
   },
-  'delete-entry': (el, { params, back }) => {
-    if (!confirm('Diesen Eintrag endgültig löschen?')) return;
+  'delete-entry': async (el, { params, back }) => {
+    const entry = alive(store.db.entries).find(x => x.id === params.entryId);
+    const condition = alive(store.db.conditions).find(c => c.id === params.conditionId);
+    const photos = photoIds(condition.fields, entry?.values);
+    if (!confirm(photos.length ? 'Diesen Eintrag samt Fotos löschen?' : 'Diesen Eintrag endgültig löschen?')) return false;
+    await commitPhotos(photos, []);
     store.change(db => remove(db, 'entries', params.entryId));
     back();
   },

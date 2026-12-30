@@ -71,7 +71,7 @@ function wrap(text, font, size, width) {
   return lines;
 }
 
-/** blocks: {heading} | {text} | {row: string[], widths: number[], bold?} | {chart: {labels, max, series: {name, color, dash, values}[]}} */
+/** blocks: {heading} | {text} | {row: string[], widths: number[], bold?} | {chart: {labels, max, series: {name, color, dash, values}[]}} | {image: jpegBytes, caption} */
 export async function docPdf(lib, person, title, blocks) {
   const s = await setup(lib);
   let page, y;
@@ -109,6 +109,13 @@ export async function docPdf(lib, person, title, blocks) {
         page.drawText(clean(line.name), { x: x0 + 32, y: ly, size: 9, font: s.font });
       });
       y = base - 26 - series.length * 12;
+    }
+    else if (b.image) {
+      const img = await s.doc.embedJpg(new Uint8Array(b.image)), f = Math.min(1, 240 / img.width, 240 / img.height);
+      room(img.height * f + 22);
+      page.drawText(clean(b.caption || ''), { x: M, y: y - 8, size: 9, font: s.font });
+      page.drawImage(img, { x: M, y: y - 14 - img.height * f, width: img.width * f, height: img.height * f });
+      y -= img.height * f + 24;
     }
     else if (b.row) {
       const total = b.widths.reduce((a, n) => a + n, 0), font = b.bold ? s.bold : s.font;

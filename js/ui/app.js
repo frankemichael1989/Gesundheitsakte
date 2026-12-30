@@ -14,18 +14,20 @@ import * as emergency from './emergency.js';
 import * as history from './history.js';
 import * as report from './report.js';
 import * as appointments from './appointments.js';
+import * as scan from './scan.js';
+import { actions as photoActions } from './photos.js';
 
 const main = $('#main');
 const VIEWS = { today: today.render, entry: entry.render, day: entry.renderDay, conditions: conditions.renderList, condition: conditions.renderOne, settings: settings.render,
   akte: akte.render, person: akte.renderPerson, allergies: akte.renderAllergies, allergy: akte.renderAllergy, illnesses: akte.renderIllnesses, illness: akte.renderIllness,
   meds: meds.render, med: meds.renderForm, medhistory: meds.renderHistory, letters: letters.render, 'letter-new': letters.renderNew, letter: letters.renderOne, emergency: emergency.render,
-  history: history.render, report: report.render, appointments: appointments.render, appointment: appointments.renderOne, more: renderMore };
+  history: history.render, report: report.render, appointments: appointments.render, appointment: appointments.renderOne, more: renderMore, medscan: scan.render };
 function renderMore(el) {
   el.innerHTML = `<div class="bar"><h2>Mehr</h2></div><div class="card">${[['conditions', 'Erkrankungen'], ['report', 'Arztbericht'], ['settings', 'Einstellungen']]
     .map(([v, l]) => `<div class="row"><b>${l}</b><button class="link" data-act="go" data-view="${v}">Öffnen</button></div>`).join('')}</div>`;
 }
 const FORMS = ['entry', 'day'];
-const AKTE = ['person', 'allergies', 'allergy', 'illnesses', 'illness', 'meds', 'med', 'medhistory', 'letters', 'letter-new', 'letter'];
+const AKTE = ['person', 'allergies', 'allergy', 'illnesses', 'illness', 'meds', 'med', 'medhistory', 'letters', 'letter-new', 'letter', 'medscan'];
 let typed = false; // ungesicherte Eingaben: dann nicht durch einen Abgleich neu zeichnen
 let view = 'today', params = {}, previous = ['today', {}];
 
@@ -39,6 +41,7 @@ function go(next, p = {}) {
   if (FORMS.includes(next)) previous = [view, params];
   if (next !== 'today') today.leave();
   if (view === 'letter-new') letters.leave();
+  if (view === 'medscan') scan.reset();
   view = next; params = p; draw(); scrollTo(0, 0);
 }
 const back = () => go(...previous);
@@ -48,7 +51,7 @@ function chip() {
 }
 
 const actions = {
-  ...today.actions, ...entry.actions, ...conditions.actions, ...settings.actions, ...akte.actions, ...meds.actions, ...letters.actions, ...emergency.actions, ...history.actions, ...report.actions, ...appointments.actions,
+  ...today.actions, ...entry.actions, ...conditions.actions, ...settings.actions, ...akte.actions, ...meds.actions, ...letters.actions, ...emergency.actions, ...history.actions, ...report.actions, ...appointments.actions, ...scan.actions, ...photoActions,
   go: el => { go(el.dataset.view, { ...el.dataset }); return false; },
   back: () => { back(); return false; },
   sync: () => { if (status()[0] === 'Nur auf diesem Gerät') go('settings'); else sync(true); return false; },
@@ -93,7 +96,7 @@ document.addEventListener('click', async e => {
 });
 
 store.onChange = () => { chip(); syncSoon(); };
-setStatusListener(changed => { chip(); if (changed && !typed && !FORMS.includes(view) && view !== 'letter-new') draw(); });
+setStatusListener(changed => { chip(); if (changed && !typed && !FORMS.includes(view) && view !== 'letter-new' && view !== 'medscan') draw(); });
 addEventListener('online', () => sync());
 addEventListener('offline', chip);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });

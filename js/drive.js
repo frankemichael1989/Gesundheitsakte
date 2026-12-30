@@ -77,7 +77,7 @@ const api = {
   write: async (id, text) => { await call(`upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: json, body: text }); },
   create: async text => { await multipart({ name: FILE_NAME, parents: [await folder()] }, text, 'application/json; charset=UTF-8'); },
   listLetters: async () => {
-    const q = encodeURIComponent("appProperties has { key='ga' and value='letter' } and trashed=false"), out = new Map();
+    const q = encodeURIComponent("(appProperties has { key='ga' and value='letter' } or appProperties has { key='ga' and value='photo' }) and trashed=false"), out = new Map();
     let page = '';
     do {
       const r = await (await call(`drive/v3/files?q=${q}&pageSize=1000&fields=nextPageToken,files(id,appProperties)${page}`)).json();
@@ -86,7 +86,11 @@ const api = {
     } while (page);
     return out;
   },
-  upload: async (letter, blob) => {
+  upload: async (letter, blob, coll) => {
+    if (coll === 'photos') {
+      const folderId = await folder('Fotos', await folder());
+      return multipart({ name: `Foto ${letter.date} ${letter.id}.jpg`, parents: [folderId], appProperties: { ga: 'photo', letterId: letter.id } }, blob, 'image/jpeg');
+    }
     const parent = await folder(letter.specialty, await folder('Arztbriefe', await folder()));
     return multipart({ name: `Arztbrief ${letter.date} ${letter.specialty} ${letter.id}.pdf`, parents: [parent], appProperties: { ga: 'letter', letterId: letter.id } }, blob, 'application/pdf');
   },

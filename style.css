@@ -66,3 +66,12 @@ nav .desk{display:none}
 .filebtn{text-align:center;position:relative;display:block;cursor:pointer;margin-top:8px}.filebtn input{position:absolute;opacity:0;width:1px;height:1px;padding:0}
 .page{margin-top:14px}.page img{display:block;max-width:100%;max-height:340px;border:1px solid var(--line);border-radius:8px;margin-bottom:8px}
 input[type=range]{padding:0}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.thumbs img,.thumb img{width:120px;height:120px;object-fit:cover;border-radius:10px;display:block}
+.thumb{margin:0;display:flex;flex-direction:column;gap:4px}
+.planphoto{max-width:100%;border-radius:10px;margin-top:8px}
+.body{width:100%;max-width:420px;display:block;margin:0 auto}
+.body .shape{fill:var(--line)}
+.body .region{fill:var(--card);fill-opacity:.55;stroke:var(--muted);stroke-width:1;cursor:pointer;padding:0}
+.body .region.on{fill:var(--primary);fill-opacity:1;stroke:var(--primary)}
+.body text{fill:var(--muted);font-size:12px}
+.scanrow.unsure{border:2px solid #eb6834}.warntext{color:#b45309;font-weight:700}

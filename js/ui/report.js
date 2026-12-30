@@ -8,8 +8,9 @@ import { RANGES, rangeDays, chartGroups } from './charts.js';
 import { facts } from './history.js';
 import { medBlocks, allergyBlocks, currentMeds, doseText } from './meds.js';
 import { deliver } from './deliver.js';
+import { files } from '../files.js';
 
-const PARTS = [['summary', 'Zusammenfassung', true], ['background', 'Hintergrund, Medikamente, Allergien', true], ['chart', 'Verlaufsdiagramm (nur PDF)', true], ['entries', 'Tageseinträge', true], ['appointments', 'Termine', false], ['private', 'Private Notizen', false]];
+const PARTS = [['summary', 'Zusammenfassung', true], ['background', 'Hintergrund, Medikamente, Allergien', true], ['chart', 'Verlaufsdiagramm (nur PDF)', true], ['entries', 'Tageseinträge', true], ['appointments', 'Termine', false], ['photos', 'Fotos (nur PDF)', false], ['private', 'Private Notizen', false]];
 const BACKGROUND = { diagnosis: 'Diagnose', since: 'Seit', doctor: 'Praxis', therapies: 'Therapien', history: 'Vorgeschichte', questions: 'Fragen' };
 
 export function render(main, params) {
@@ -35,7 +36,7 @@ function read(main, go) {
     parts: new Set($$('[data-part]:checked', main).map(e => e.dataset.part)) };
 }
 
-const show = (f, v) => f.type === 'yesno' ? (v ? 'ja' : 'nein') : f.type === 'multi' ? v.join(', ') : f.type === 'quiz'
+const show = (f, v) => f.type === 'photo' ? `${v.length} Foto(s)` : f.type === 'yesno' ? (v ? 'ja' : 'nein') : f.type === 'multi' ? v.join(', ') : f.type === 'quiz'
   ? `${v.reduce((a, n) => a + (n || 0), 0)} Punkte${f.key === 'phq9' && v[8] > 0 ? ' (Frage 9 bejaht)' : ''}` : String(v).replace('.', ',');
 const entriesFor = (c, list) => alive(store.db.entries).filter(e => e.conditionId === c.id && e.at.slice(0, 10) >= list[0] && e.at.slice(0, 10) <= list.at(-1)).sort((a, b) => (a.at < b.at ? -1 : 1));
 const details = (c, e, withPrivate) => [e.none && 'beschwerdefrei', ...c.fields.filter(f => e.values?.[f.key] != null).map(f => `${f.label}: ${show(f, e.values[f.key])}`),
@@ -57,6 +58,10 @@ async function pdf(main, go) {
     if (r.parts.has('entries')) {
       const rows = entriesFor(c, r.list);
       blocks.push({ row: ['Datum', 'Einträge'], widths: [2, 9], bold: true }, ...rows.map(e => ({ row: [`${germanDate(e.at.slice(0, 10))} ${e.at.slice(11)}`, details(c, e, r.parts.has('private'))], widths: [2, 9] })));
+    }
+    if (r.parts.has('photos')) for (const e of entriesFor(c, r.list)) for (const f of c.fields.filter(f => f.type === 'photo')) for (const id of e.values?.[f.key] || []) {
+      const blob = await files.get(id);
+      if (blob) blocks.push({ image: await blob.arrayBuffer(), caption: `${f.label}, ${germanDate(e.at.slice(0, 10))}` });
     }
   }
   if (r.parts.has('background')) blocks.push(...medBlocks(), ...allergyBlocks());
