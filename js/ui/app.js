@@ -11,11 +11,19 @@ import * as akte from './akte.js';
 import * as meds from './meds.js';
 import * as letters from './letters.js';
 import * as emergency from './emergency.js';
+import * as history from './history.js';
+import * as report from './report.js';
+import * as appointments from './appointments.js';
 
 const main = $('#main');
 const VIEWS = { today: today.render, entry: entry.render, day: entry.renderDay, conditions: conditions.renderList, condition: conditions.renderOne, settings: settings.render,
   akte: akte.render, person: akte.renderPerson, allergies: akte.renderAllergies, allergy: akte.renderAllergy, illnesses: akte.renderIllnesses, illness: akte.renderIllness,
-  meds: meds.render, med: meds.renderForm, medhistory: meds.renderHistory, letters: letters.render, 'letter-new': letters.renderNew, letter: letters.renderOne, emergency: emergency.render };
+  meds: meds.render, med: meds.renderForm, medhistory: meds.renderHistory, letters: letters.render, 'letter-new': letters.renderNew, letter: letters.renderOne, emergency: emergency.render,
+  history: history.render, report: report.render, appointments: appointments.render, appointment: appointments.renderOne, more: renderMore };
+function renderMore(el) {
+  el.innerHTML = `<div class="bar"><h2>Mehr</h2></div><div class="card">${[['conditions', 'Erkrankungen'], ['report', 'Arztbericht'], ['settings', 'Einstellungen']]
+    .map(([v, l]) => `<div class="row"><b>${l}</b><button class="link" data-act="go" data-view="${v}">Öffnen</button></div>`).join('')}</div>`;
+}
 const FORMS = ['entry', 'day'];
 const AKTE = ['person', 'allergies', 'allergy', 'illnesses', 'illness', 'meds', 'med', 'medhistory', 'letters', 'letter-new', 'letter'];
 let typed = false; // ungesicherte Eingaben: dann nicht durch einen Abgleich neu zeichnen
@@ -24,7 +32,8 @@ let view = 'today', params = {}, previous = ['today', {}];
 function draw() {
   typed = false;
   VIEWS[view](main, params);
-  $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.view === (view === 'condition' ? 'conditions' : AKTE.includes(view) ? 'akte' : view === 'emergency' ? 'today' : FORMS.includes(view) ? previous[0] : view)));
+  $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.view === (view === 'condition' ? 'conditions' : view === 'appointment' ? 'appointments' : AKTE.includes(view) ? 'akte' : view === 'emergency' ? 'today' : FORMS.includes(view) ? previous[0] : view)
+    || (b.dataset.view === 'more' && ['conditions', 'condition', 'report', 'settings'].includes(view))));
 }
 function go(next, p = {}) {
   if (FORMS.includes(next)) previous = [view, params];
@@ -39,8 +48,8 @@ function chip() {
 }
 
 const actions = {
-  ...today.actions, ...entry.actions, ...conditions.actions, ...settings.actions, ...akte.actions, ...meds.actions, ...letters.actions, ...emergency.actions,
-  go: el => { go(el.dataset.view, el.dataset.id ? { id: el.dataset.id } : {}); return false; },
+  ...today.actions, ...entry.actions, ...conditions.actions, ...settings.actions, ...akte.actions, ...meds.actions, ...letters.actions, ...emergency.actions, ...history.actions, ...report.actions, ...appointments.actions,
+  go: el => { go(el.dataset.view, { ...el.dataset }); return false; },
   back: () => { back(); return false; },
   sync: () => { if (status()[0] === 'Nur auf diesem Gerät') go('settings'); else sync(true); return false; },
   pick: el => { pick(el); typed = true; return false; },

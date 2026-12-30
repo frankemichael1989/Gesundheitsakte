@@ -94,6 +94,12 @@ const api = {
   trash: async id => { await call(`drive/v3/files/${id}`, { method: 'PATCH', headers: json, body: JSON.stringify({ trashed: true }) }); },
 };
 
+export async function saveToDrive(file) {
+  if (!clientId()) throw new Error('Google Drive ist nicht eingerichtet.');
+  await getToken();
+  await multipart({ name: file.name, parents: [await folder('Berichte', await folder())] }, file, file.type);
+}
+
 export async function sync(interactive = false) {
   if (!clientId() || (!interactive && store.get('connected') !== '1')) return onStatus();
   if (!navigator.onLine) return onStatus();

@@ -21,7 +21,10 @@ try {
     p.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED|ERR_INTERNET/.test(m.text())) errors.push(m.text()); });
     p.on('dialog', d => d.accept());
     const noScroll = async where => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: Querscrollen bei ${where}`);
-    const nav = v => p.click(`nav [data-view="${v}"]`);
+    const nav = async v => {
+      if (await p.isVisible(`nav [data-view="${v}"]`)) return p.click(`nav [data-view="${v}"]`);
+      await p.click('nav [data-view=more]'); await p.click(`#main [data-view="${v}"]`);
+    };
     await p.goto(url);
 
     await nav('akte'); await p.click('[data-view=person]');
@@ -111,6 +114,26 @@ try {
     assert.equal((await download(() => p.click('[data-act=sos-pdf]'))).subarray(0, 5).toString(), '%PDF-');
     assert.equal((await download(() => p.click('[data-act=sos-card]'))).subarray(0, 5).toString(), '%PDF-');
 
+    // Termine, Verlauf, Arztbericht
+    await nav('appointments'); await p.click('[data-act=new-appointment]');
+    await p.fill('[name=date]', '2031-03-04'); await p.fill('[name=time]', '09:30'); await p.selectOption('[name=specialty]', 'Diabetologie'); await p.fill('[name=doctor]', 'Dr. Test');
+    await p.locator('[data-cond]').first().check(); await p.click('[data-act=save-appointment]');
+    assert.match(await p.textContent('#main'), /Diabetologie/);
+    await p.click('[data-act=group-specialty]'); assert.match(await p.textContent('#main'), /Diabetologie[\s\S]*Dr\. Test/);
+    const saved = async click => { const [d] = await Promise.all([p.waitForEvent('download'), (async () => { await click(); await p.click('#notice a[download]'); })()]); await p.click('[data-act=close-notice]'); return readFile(await d.path()); };
+    await p.click('[data-act=open-appointment]');
+    assert.match((await saved(() => p.click('[data-act=calendar]'))).toString(), /SUMMARY:Arzttermin/);
+    await p.click('[data-act=report-for]');
+    assert.equal(await p.locator('[data-cond]:checked').count(), 1);
+    assert.equal((await saved(() => p.click('[data-act=report-pdf]'))).subarray(0, 5).toString(), '%PDF-');
+    for (const box of await p.locator('[data-cond]').all()) await box.check();
+    await noScroll('Arztbericht');
+    assert.equal((await saved(() => p.click('[data-act=report-xlsx]'))).subarray(0, 2).toString(), 'PK');
+    await nav('history'); await p.waitForSelector('.chart'); await noScroll('Verlauf');
+    assert.match(await p.textContent('#main'), /Messungen im Zielbereich/);
+    if (shots) await p.screenshot({ path: `${shots}/${name}-verlauf.png`, fullPage: true });
+    await nav('today'); assert.match(await p.textContent('#main'), /Nächste Termine[\s\S]*Diabetologie/);
+
     assert.equal(await p.textContent('#chip'), 'Nur auf diesem Gerät');
     assert.deepEqual(errors, [], name);
 
@@ -152,7 +175,8 @@ try {
     });
     const p = await ctx.newPage(); p.on('dialog', d => d.accept());
     await p.goto(url);
-    await p.click('nav [data-view="settings"]');
+    if (await p.isVisible('nav [data-view=settings]')) await p.click('nav [data-view=settings]');
+    else { await p.click('nav [data-view=more]'); await p.click('#main [data-view=settings]'); }
     await p.fill('[name=cid]', 'test.apps.googleusercontent.com');
     await p.click('[data-act=connect]');
     return p;

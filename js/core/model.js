@@ -1,5 +1,5 @@
 // Datenmodell und Zusammenführen. Keine Oberfläche, keine Browser-Schnittstellen.
-export const COLLS = ['conditions', 'entries', 'days', 'letters', 'allergies', 'history', 'medChanges'];
+export const COLLS = ['conditions', 'entries', 'days', 'letters', 'allergies', 'history', 'medChanges', 'appointments', 'photos'];
 export const SINGLES = ['person', 'settings', 'layoutMobile', 'layoutDesktop'];
 
 export const emptyDb = () => ({ version: 1, ...Object.fromEntries(COLLS.map(c => [c, []])), person: null, settings: null, layoutMobile: null, layoutDesktop: null });

@@ -71,7 +71,7 @@ function wrap(text, font, size, width) {
   return lines;
 }
 
-/** blocks: {heading} | {text} | {row: string[], widths: number[], bold?} */
+/** blocks: {heading} | {text} | {row: string[], widths: number[], bold?} | {chart: {labels, max, series: {name, color, dash, values}[]}} */
 export async function docPdf(lib, person, title, blocks) {
   const s = await setup(lib);
   let page, y;
@@ -86,6 +86,30 @@ export async function docPdf(lib, person, title, blocks) {
   paragraph(title, 17, s.bold, 8);
   for (const b of blocks) {
     if (b.heading) { room(60); y -= 8; paragraph(b.heading, 12, s.bold, 2); }
+    else if (b.chart) {
+      const h = 150, x0 = M + 24, w = A4[0] - M - x0, { labels, max, series } = b.chart;
+      room(h + 18 + series.length * 12);
+      const top = y - 6, base = top - h, X = i => x0 + (labels.length > 1 ? i * w / (labels.length - 1) : w / 2), Y = v => base + v / max * h;
+      for (let i = 0; i <= 5; i++) {
+        const v = max * i / 5;
+        page.drawLine({ start: { x: x0, y: Y(v) }, end: { x: x0 + w, y: Y(v) }, thickness: 0.3, color: lib.rgb(0.8, 0.8, 0.8) });
+        page.drawText(String(Math.round(v * 10) / 10), { x: M, y: Y(v) - 3, size: 8, font: s.font });
+      }
+      [0, Math.floor((labels.length - 1) / 2), labels.length - 1].forEach((i, n) => page.drawText(clean(labels[i]), { x: X(i) - n * 20, y: base - 12, size: 8, font: s.font }));
+      series.forEach((line, n) => {
+        const color = lib.rgb(...[1, 3, 5].map(i => parseInt(line.color.slice(i, i + 2), 16) / 255));
+        const style = { thickness: 1.4, color, ...(line.dash ? { dashArray: line.dash } : {}) };
+        line.values.forEach((v, i) => {
+          if (v == null) return;
+          page.drawCircle({ x: X(i), y: Y(v), size: 1.3, color });
+          if (line.values[i + 1] != null) page.drawLine({ start: { x: X(i), y: Y(v) }, end: { x: X(i + 1), y: Y(line.values[i + 1]) }, ...style });
+        });
+        const ly = base - 26 - n * 12;
+        page.drawLine({ start: { x: x0, y: ly + 3 }, end: { x: x0 + 26, y: ly + 3 }, ...style });
+        page.drawText(clean(line.name), { x: x0 + 32, y: ly, size: 9, font: s.font });
+      });
+      y = base - 26 - series.length * 12;
+    }
     else if (b.row) {
       const total = b.widths.reduce((a, n) => a + n, 0), font = b.bold ? s.bold : s.font;
       const cols = b.widths.map(n => n / total * (A4[0] - 2 * M));

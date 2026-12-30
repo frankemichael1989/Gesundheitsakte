@@ -43,12 +43,18 @@ input,select,textarea{width:100%;background:var(--fill);border:0;border-radius:1
 #notice>div{background:var(--card);border-radius:18px;padding:18px;max-width:420px;width:100%}
 #notice p{border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--warnbg);color:var(--warn);font-weight:600}
 #notice p.danger{background:var(--dangerbg);color:var(--danger)}
+nav .desk{display:none}
+.chart{width:100%;height:auto;display:block;font-size:11px;fill:var(--muted)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;font-weight:700;margin-bottom:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:8px}
+.check{display:flex;gap:10px;align-items:center;font-weight:600;font-size:14px}.check input{width:20px;height:20px;margin:0}
 @media (min-width:700px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (min-width:1000px){
   body{padding:0 0 0 210px}
   nav{top:0;right:auto;width:210px;flex-direction:column;justify-content:flex-start;gap:4px;padding:64px 12px;border:0}
   nav button{display:flex;gap:10px;align-items:center;font-size:14px;padding:9px 12px;border-radius:10px;color:var(--text)}nav i{font-size:16px}
   nav button.on{background:var(--primary);color:#fff}
+  nav .desk{display:flex}nav .mob{display:none}
   .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 .btn.sos{background:#c62828}a.btn{text-decoration:none;text-align:center;display:block}

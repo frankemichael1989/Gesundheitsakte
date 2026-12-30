@@ -4,6 +4,8 @@ import { reconcile, move } from '../core/layout.js';
 import { esc, $$, localDay, localTime, yesterday, nice } from './dom.js';
 import { unitOf } from './fields.js';
 import { currentMeds, doseText } from './meds.js';
+import { upcoming, appointmentRow } from './appointments.js';
+import { rangeDays, chartGroups, svg, legend } from './charts.js';
 
 let editing = false;
 const MEASURE = { diabetes: ['glucose', 'Blutzucker'], blutdruck: ['sys', 'Blutdruck'], herz: ['weightDaily', 'Gewicht'] };
@@ -44,6 +46,11 @@ function tiles() {
   }
   const meds = currentMeds();
   if (meds.length) out.set('meds', { title: 'Medikamente', body: meds.map(m => `<div class="row"><div>${esc(m.name || m.substance)}</div><b>${esc(doseText(m))}</b></div>`).join('') });
+  const [chart] = chartGroups(activeConditions(), rangeDays('30'));
+  if (chart) out.set('trend', { title: 'Verlauf · 30 Tage', body: legend(chart.series) + svg(chart) + '<button class="link" data-act="go" data-view="history">Ansehen</button>' });
+  const next = upcoming().slice(0, 3);
+  if (next.length) out.set('appointments', { title: 'Nächste Termine', body: next.map(a => appointmentRow(a)).join('') });
+  if (activeConditions().length) out.set('report', { title: 'Arztbericht', body: '<div class="btns"><button class="btn g" data-act="go" data-view="report">PDF / Excel erstellen</button></div>' });
   const questions = activeConditions().filter(c => c.background?.questions);
   if (questions.length) out.set('questions', { title: 'Fragen für den Arzt', body: questions.map(c => `<p class="sub" style="white-space:pre-wrap"><b>${esc(c.name)}:</b> ${esc(c.background.questions)}</p>`).join('') });
   return out;
