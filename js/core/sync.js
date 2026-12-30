@@ -1,11 +1,11 @@
 // Ein Abgleich-Durchlauf. api spricht mit Drive, local mit dem Gerät (im Test nachgebaut).
-import { mergeDb, COLLS } from './model.js';
+import { mergeDb } from './model.js';
 
 const fail = (code, message) => Object.assign(new Error(message), { code });
 
 function parse(text) {
   let d; try { d = JSON.parse(text); } catch { d = null; }
-  if (!d || d.version !== 1 || !COLLS.every(c => Array.isArray(d[c]))) throw fail('corrupt', 'Die Datei in Google Drive ist nicht lesbar. Sie wurde nicht verändert.');
+  if (!d || d.version !== 1 || !['conditions', 'entries', 'days'].every(c => Array.isArray(d[c]))) throw fail('corrupt', 'Die Datei in Google Drive ist nicht lesbar. Sie wurde nicht verändert.');
   return d;
 }
 

@@ -26,3 +26,20 @@ test('Zahlen mit Komma', () => {
   assert.equal(parseNum('6,5'), 6.5); assert.equal(parseNum(' 120 '), 120);
   assert.equal(parseNum('x'), null); assert.equal(parseNum(''), null);
 });
+
+test('Löschen gewinnt auch gegen eine spätere Änderung', () => {
+  const a = emptyDb(), b = emptyDb();
+  upsert(a, 'letters', { id: '1', driveId: 'D' }, 1); remove(a, 'letters', '1', 2); upsert(b, 'letters', { id: '1', title: 'spät' }, 9);
+  const r = mergeDb(a, b).db.letters[0];
+  assert.ok(r.deleted); assert.equal(r.driveId, 'D');
+});
+test('driveId bleibt, wenn die jüngere Fassung keine hat', () => {
+  const a = emptyDb(), b = emptyDb();
+  upsert(a, 'letters', { id: '1', driveId: 'D' }, 1); upsert(b, 'letters', { id: '1', title: 'neu' }, 2);
+  const m = mergeDb(a, b);
+  assert.equal(m.db.letters[0].driveId, 'D'); assert.equal(m.db.letters[0].title, 'neu');
+});
+test('unbekannte Sammlungen einer neueren App bleiben erhalten', () => {
+  const a = emptyDb(), b = { ...emptyDb(), spaeter: [{ id: 'x', updatedAt: 1 }] };
+  assert.equal(mergeDb(a, b).db.spaeter.length, 1);
+});

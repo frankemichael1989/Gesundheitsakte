@@ -46,3 +46,10 @@ test('Änderung während des Hochladens bleibt ungesichert', async () => {
   await syncOnce({ api, local: l });
   assert.equal(l.dirty, true); assert.ok(l.db.entries.some(e => e.id === 'late'));
 });
+
+test('Datei aus Abschnitt 1 ohne neue Sammlungen bleibt lesbar', async () => {
+  const old = JSON.stringify({ version: 1, conditions: [], entries: [{ id: 'alt', updatedAt: 1 }], days: [] });
+  const api = fake({ one: old }), l = local();
+  await syncOnce({ api, local: l });
+  assert.equal(l.db.entries[0].id, 'alt'); assert.deepEqual(l.db.letters, []);
+});
