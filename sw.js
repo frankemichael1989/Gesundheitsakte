@@ -1,7 +1,7 @@
 'use strict';
 // Bei jeder Änderung an den App-Dateien die Versionsnummer erhöhen.
-const CACHE = 'gesundheitsakte-v6';
-const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'fonts/plusjakartasans-latin.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
+const CACHE = 'gesundheitsakte-v7';
+const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'fonts/plusjakartasans-latin.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-48.png',
   'js/config.js', 'js/store.js', 'js/drive.js', 'js/core/model.js', 'js/core/templates.js', 'js/core/hints.js', 'js/core/layout.js', 'js/core/sync.js',
   'js/ui/app.js', 'js/ui/dom.js', 'js/ui/fields.js', 'js/ui/today.js', 'js/ui/entry.js', 'js/ui/conditions.js', 'js/ui/settings.js',
   'vendor/pdf-lib.min.js', 'js/files.js', 'js/core/meds.js', 'js/core/pdf.js', 'js/core/filesync.js', 'js/core/lists.js',
