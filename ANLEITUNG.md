@@ -17,3 +17,17 @@ Adresse in Chrome öffnen → Menü ⋮ → **App installieren**. Dann *Einstell
 Beim ersten Mal kann Google warnen, dass die App nicht überprüft ist (*Erweitert → Weiter*).
 
 Zeigt das Feld oben rechts **Bitte anmelden** oder **Noch nicht gesichert**, einmal darauf tippen.
+
+## 4. Angehörige
+Jede Person öffnet dieselbe Adresse auf ihrem Gerät, installiert die App und verbindet ihr **eigenes** Google-Konto. So sieht jede Person nur ihre Daten.
+Dafür muss die Client-ID fest eingebaut sein (Schritt 2.5), sonst muss sie auf jedem Gerät eingetippt werden.
+
+## 5. Schutz (freiwillig, unter Einstellungen)
+- **PIN:** Sichtschutz beim Öffnen. Vergessen: mit Google neu anmelden.
+- **Verschlüsselung:** eigenes Passwort, auch für Drive. Den Wiederherstellungsschlüssel aufschreiben. Sind beide weg, sind die Daten verloren. Vorher alle Geräte abgleichen.
+- **Notfallinfos ohne PIN/Passwort:** legt eine lesbare Kopie auf dem Gerät ab.
+
+## 6. Medikationsplan einlesen
+*Akte → Medikationsplan → Arztplan einlesen*. Erst wird der quadratische Strichcode gelesen, sonst „Text aus dem Foto lesen“. Jede Zeile vor dem Übernehmen mit dem Ausdruck vergleichen.
+Die Texterkennung lädt beim ersten Mal etwa 5 MB; danach geht sie auch offline.
+

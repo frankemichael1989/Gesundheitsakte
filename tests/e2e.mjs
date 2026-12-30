@@ -228,6 +228,82 @@ try {
   assert.equal(files.size, 1);
   console.log('ok abgleich');
 
+  // PIN, Verschlüsselung, Notfall ohne Passwort
+  {
+    files.clear(); letters.clear(); account = 'konto-s';
+    const PASS = 'sehr geheim 42';
+    const goTo = async (p, v) => { if (await p.isVisible(`nav [data-view=${v}]`)) return p.click(`nav [data-view=${v}]`); await p.click('nav [data-view=more]'); await p.click(`#main [data-view=${v}]`); };
+    const stored = p => p.evaluate(() => localStorage.getItem('ga.db'));
+    const rawFiles = p => p.evaluate(() => new Promise(done => { const r = indexedDB.open('ga-files'); r.onsuccess = () => { const q = r.result.transaction('files').objectStore('files').getAll(); q.onsuccess = async () => done(await Promise.all(q.result.map(async b => new TextDecoder('latin1').decode(await b.slice(0, 6).arrayBuffer())))); }; }));
+    const live = () => [...letters.values()].filter(f => !f.trashed).map(f => f.body.subarray(0, 6).toString('latin1'));
+    const a = await device(), errors = [];
+    a.on('pageerror', e => errors.push(e.message));
+    await chipIs(a, 'In Drive gesichert');
+    await person(a, 'Sabine');
+    await goTo(a, 'akte'); await a.click('[data-view=letters]'); await a.click('[data-view="letter-new"]');
+    await a.setInputFiles('#pick', { name: 's.jpg', mimeType: 'image/jpeg', buffer: jpg }); await a.waitForSelector('.page');
+    await a.fill('[name=title]', 'Geheimbefund'); await a.click('[data-act=save-letter]');
+    await until(() => live().join() === '%PDF-1' && [...files.values()][0].includes('"driveId"'), 'Brief unverschlüsselt in Drive');
+    const b = await device(); await chipIs(b, 'In Drive gesichert');
+
+    // PIN
+    await goTo(a, 'settings'); await a.fill('[name=pin1]', '4711'); await a.fill('[name=pin2]', '4711'); await a.click('[data-act=pin-set]');
+    await a.waitForSelector('[data-act=pin-off]'); await a.reload();
+    await a.waitForSelector('#lock [name=secret]');
+    assert.ok(!(await a.textContent('#main')).includes('Heute'));
+    await a.fill('#lock [name=secret]', '0000'); await a.click('#lock button.btn');
+    await a.waitForFunction(() => document.querySelector('#lockerror')?.textContent === 'Falsche PIN.');
+    await a.fill('#lock [name=secret]', '4711'); await a.click('#lock button.btn');
+    await a.waitForSelector('#lock', { state: 'hidden' });
+
+    // Verschlüsselung einschalten
+    await goTo(a, 'settings'); await a.fill('[name=pw1]', PASS); await a.fill('[name=pw2]', PASS); await a.click('[data-act=crypt-on]');
+    const recovery = (await a.textContent('.recovery')).trim();
+    await a.check('#noted'); await a.click('[data-act=crypt-apply]');
+    await a.waitForSelector('[data-act=crypt-off]');
+    await until(() => [...files.values()][0].startsWith('{"ga":"enc"') && live().join() === 'GAENC1', 'alles verschlüsselt in Drive');
+    await chipIs(a, 'In Drive gesichert');
+    assert.ok(!(await stored(a)).includes('Sabine'));
+    assert.deepEqual(await rawFiles(a), ['GAENC1']);
+    await a.check('[name=sosOn]');
+    await a.waitForFunction(() => localStorage.getItem('ga.sos')?.includes('Sabine'));
+
+    await a.reload(); await a.waitForSelector('#lock [name=secret]');
+    assert.ok(!(await a.textContent('#main')).includes('Sabine'));
+    await a.click('#locksos'); assert.match(await a.textContent('#locksosview'), /Sabine[\s\S]*Geheimbefund/);
+    if (shots) await a.screenshot({ path: `${shots}/gesperrt.png`, fullPage: true });
+    await a.fill('#lock [name=secret]', recovery.toLowerCase()); await a.click('#lock button.btn');
+    await a.waitForSelector('#lock', { state: 'hidden' });
+    await goTo(a, 'akte'); assert.match(await a.textContent('#main'), /Sabine/);
+    await a.click('[data-view=letters]');
+    await a.click('[data-act=open-letter]'); await a.click('[data-act=show-letter]');
+    const [dl] = await Promise.all([a.waitForEvent('download'), a.click('#notice a[download]')]);
+    assert.equal((await readFile(await dl.path())).subarray(0, 5).toString(), '%PDF-');
+    await a.click('[data-act=close-notice]');
+
+    // zweites Gerät fragt nach dem Passwort
+    b.removeAllListeners('dialog'); b.on('dialog', d => d.type() === 'prompt' ? d.accept(PASS) : d.accept());
+    await b.click('#chip'); await chipIs(b, 'Passwort nötig');
+    await b.click('#chip'); await chipIs(b, 'In Drive gesichert');
+    assert.ok(!(await stored(b)).includes('Sabine'));
+    assert.deepEqual(await rawFiles(b), ['GAENC1']);
+    await goTo(b, 'akte'); assert.match(await b.textContent('#main'), /Sabine/);
+
+    // wieder ausschalten: beide Geräte und Drive im Klartext, nichts verloren
+    await goTo(a, 'settings'); await a.fill('[name=pwoff]', PASS); await a.click('[data-act=crypt-off]');
+    await until(() => [...files.values()][0].startsWith('{"version"') && live().join() === '%PDF-1', 'wieder unverschlüsselt');
+    await chipIs(a, 'In Drive gesichert');
+    for (const word of [/Sabine/, /Geheimbefund/]) assert.match([...files.values()][0], word);
+    assert.deepEqual((await rawFiles(a)).filter(h => h !== '%PDF-1'), []);
+    await b.click('#chip');
+    await b.waitForFunction(() => localStorage.getItem('ga.db').includes('Sabine') && !localStorage.getItem('ga.vault'));
+    await chipIs(b, 'In Drive gesichert');
+    assert.deepEqual(await rawFiles(b), ['%PDF-1']);
+    assert.equal(files.size, 1);
+    assert.deepEqual(errors, []);
+    console.log('ok schutz');
+  }
+
   // Körperbild, Fotos, Plan einlesen
   {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, acceptDownloads: true });

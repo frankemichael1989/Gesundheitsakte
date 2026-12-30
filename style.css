@@ -75,3 +75,6 @@ input[type=range]{padding:0}
 .body .region.on{fill:var(--primary);fill-opacity:1;stroke:var(--primary)}
 .body text{fill:var(--muted);font-size:12px}
 .scanrow.unsure{border:2px solid #eb6834}.warntext{color:#b45309;font-weight:700}
+#lock{position:fixed;inset:0;background:var(--bg);z-index:8;overflow:auto;padding:20px;max-width:none}#lock[hidden]{display:none}
+#lock>*{max-width:520px;margin-left:auto;margin-right:auto}
+.recovery{font-family:ui-monospace,monospace;font-size:18px;font-weight:700;letter-spacing:1px;word-break:break-all;background:var(--fill);border-radius:10px;padding:12px;margin:10px 0}

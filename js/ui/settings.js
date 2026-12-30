@@ -5,6 +5,7 @@ import { CLIENT_ID } from '../config.js';
 import { clientId, sync, lastError, forget } from '../drive.js';
 import { pendingFiles } from '../core/filesync.js';
 import { esc, $ } from './dom.js';
+import * as security from './security.js';
 
 const LIMIT_LABELS = [['glucoseLow', 'Blutzucker Untergrenze (mg/dL)'], ['glucoseHigh', 'Blutzucker Obergrenze (mg/dL)'], ['bpSys', 'Blutdruck oben ab'], ['bpDia', 'Blutdruck unten ab'], ['weightGain', 'Gewichtszunahme in 3 Tagen (kg)'], ['peakBest', 'Bester Peak-Flow (L/min)']];
 
@@ -21,11 +22,14 @@ export function render(main) {
     <label>Blutzucker-Einheit<select name="glucoseUnit">${opt('mg/dL', 'mg/dL', cfg.glucoseUnit)}${opt('mmol/L', 'mmol/L', cfg.glucoseUnit)}</select></label>
     ${LIMIT_LABELS.map(([k, l]) => `<label>${l}<input inputmode="decimal" name="${k}" value="${esc(cfg[k] ?? '')}"></label>`).join('')}
     <button class="btn full" data-act="save-limits">Sichern</button></div>
+  ${security.card()}
   <div class="card"><h3>Dieses Gerät</h3><p class="sub">Entfernt alle Daten von diesem Gerät. Die Datei in Google Drive bleibt.</p><button class="btn g full" data-act="wipe">Daten vom Gerät entfernen</button></div>`;
   $('[name=device]', main).onchange = e => store.set('device', e.target.value || null);
+  security.wire(main);
 }
 
 export const actions = {
+  ...security.actions,
   connect: (el, { main }) => {
     const input = $('[name=cid]', main);
     if (input) store.set('cid', input.value.trim() || null);

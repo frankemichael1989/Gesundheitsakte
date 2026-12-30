@@ -17,6 +17,19 @@ const latestLetters = () => [...new Map(letterList().reverse().map(l => [l.speci
 const medLine = m => [m.name || m.substance, m.name && m.substance && `(${m.substance})`, m.strength, doseText(m)].filter(Boolean).join(' ');
 const facts = p => [p.contactName && `Kontakt: ${p.contactName} ${p.contactPhone || ''}`, p.blood && `Blutgruppe: ${p.blood}`, p.implants && `Implantate: ${p.implants}`, p.gp && `Hausarzt: ${p.gp}`].filter(Boolean);
 
+/** Angaben für die Anzeige ohne PIN. */
+export function sosData() {
+  const p = store.db.person || {};
+  return {
+    name: `${p.last || '?'}, ${p.first || '?'} · geb. ${germanDate(p.birth) || '?'}`,
+    facts: facts(p),
+    allergies: allergies().map(a => ({ text: `${a.name} (${a.type}, ${a.severity}) ${a.reaction || ''}`, bad: a.severity === 'schwer' })),
+    meds: GROUPS.flatMap(([kind, label]) => currentMeds().filter(m => m.kind === kind).map(m => medLine(m) + (kind === 'permanent' ? '' : ` (${label})`))),
+    illnesses: illnesses(),
+    letters: latestLetters().map(l => ({ id: l.id, label: `${l.specialty} · ${germanDate(l.date)} · ${l.title}` })),
+  };
+}
+
 export function render(main) {
   const p = store.db.person || {}, meds = currentMeds();
   const block = (title, rows) => `<div class="card"><h3>${title}</h3>${rows.join('') || '<p class="sub">Nichts eingetragen.</p>'}</div>`;

@@ -43,3 +43,15 @@ test('in Drive von Hand gelöscht: melden, nichts am Gerät entfernen, nicht neu
   const { missing } = await s.run();
   assert.deepEqual(missing, ['a']); assert.ok(s.local.has('a')); assert.deepEqual(s.log, []);
 });
+
+test('Wechsel der Verschlüsselung lädt neu hoch und legt die alte Datei in den Papierkorb', async () => {
+  const log = [], db = { letters: [{ id: 'a', driveId: 'alt' }] };
+  const api = { listLetters: async () => new Map([['a', 'alt']]), upload: async () => (log.push('hoch'), 'neu'), trash: async id => log.push('weg ' + id), download: async () => null };
+  const files = { get: async () => 'blob', put: async () => {}, remove: async () => {} };
+  await syncFiles({ api, db: () => db, files, change: fn => fn(db), seal: 'tresor1' });
+  assert.deepEqual(log, ['hoch', 'weg alt']);
+  assert.equal(db.letters[0].driveId, 'neu'); assert.equal(db.letters[0].enc, 'tresor1');
+  log.length = 0;
+  await syncFiles({ api: { ...api, listLetters: async () => new Map([['a', 'neu']]) }, db: () => db, files, change: fn => fn(db), seal: 'tresor1' });
+  assert.deepEqual(log, []);
+});

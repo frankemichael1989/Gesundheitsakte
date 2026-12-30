@@ -1,5 +1,7 @@
 import { store } from '../store.js';
-import { sync, syncSoon, status, setStatusListener } from '../drive.js';
+import { sync, syncSoon, status, setStatusListener, adoptPassword } from '../drive.js';
+import { needsLock, showLock, autoLock } from './lock.js';
+import { refreshSos } from '../sos.js';
 import { alive, upsert } from '../core/model.js';
 import { $, $$ } from './dom.js';
 import { pick } from './fields.js';
@@ -54,7 +56,12 @@ const actions = {
   ...today.actions, ...entry.actions, ...conditions.actions, ...settings.actions, ...akte.actions, ...meds.actions, ...letters.actions, ...emergency.actions, ...history.actions, ...report.actions, ...appointments.actions, ...scan.actions, ...photoActions,
   go: el => { go(el.dataset.view, { ...el.dataset }); return false; },
   back: () => { back(); return false; },
-  sync: () => { if (status()[0] === 'Nur auf diesem Gerät') go('settings'); else sync(true); return false; },
+  sync: async () => {
+    if (status()[0] === 'Nur auf diesem Gerät') go('settings');
+    else if (status()[0] === 'Passwort nötig') await adoptPassword();
+    else await sync(true);
+    return false;
+  },
   pick: el => { pick(el); typed = true; return false; },
   day: () => { go('day'); return false; },
   entry: el => { go('entry', { conditionId: el.dataset.id }); return false; },
@@ -95,12 +102,14 @@ document.addEventListener('click', async e => {
   if (result !== false && view === at[0] && params === at[1]) draw();
 });
 
-store.onChange = () => { chip(); syncSoon(); };
-setStatusListener(changed => { chip(); if (changed && !typed && !FORMS.includes(view) && view !== 'letter-new' && view !== 'medscan') draw(); });
+store.onChange = () => { chip(); syncSoon(); refreshSos(); };
+setStatusListener(changed => { chip(); if (changed) refreshSos(); if (changed && !store.locked && !typed && !FORMS.includes(view) && view !== 'letter-new' && view !== 'medscan') draw(); });
 addEventListener('online', () => sync());
 addEventListener('offline', chip);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 navigator.storage?.persist?.();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-draw(); chip(); sync();
+function start() { draw(); chip(); sync(); refreshSos(); }
+if (needsLock()) showLock(start); else start();
+autoLock();
 $('script[src*="gsi/client"]')?.addEventListener('load', () => sync());
