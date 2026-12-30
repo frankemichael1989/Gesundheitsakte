@@ -14,11 +14,13 @@
 <header><h1>Gesundheitsakte</h1><button id="chip" type="button" data-act="sync">…</button></header>
 <nav>
   <button type="button" data-view="today"><i>◉</i>Heute</button>
+  <button type="button" data-view="akte"><i>▤</i>Akte</button>
   <button type="button" data-view="conditions"><i>✚</i>Erkrankungen</button>
   <button type="button" data-view="settings"><i>⚙</i>Einstellungen</button>
 </nav>
 <main id="main"></main>
 <div id="notice" hidden></div>
+<script src="vendor/pdf-lib.min.js" defer></script>
 <script type="module" src="js/ui/app.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 </body>

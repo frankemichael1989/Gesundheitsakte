@@ -14,7 +14,7 @@ const browser = await chromium.launch();
 const shots = process.env.SHOTS;
 try {
   for (const [name, width, height, touch] of [['handy', 390, 844, true], ['tablet', 820, 1180, true], ['laptop', 1366, 860, false]]) {
-    const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch });
+    const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: touch, isMobile: touch, acceptDownloads: true });
     await ctx.route(/accounts\.google\.com/, r => r.abort());
     const p = await ctx.newPage(), errors = [];
     p.on('pageerror', e => errors.push(e.message));
@@ -24,7 +24,7 @@ try {
     const nav = v => p.click(`nav [data-view="${v}"]`);
     await p.goto(url);
 
-    await nav('settings');
+    await nav('akte'); await p.click('[data-view=person]');
     await p.fill('[name=first]', 'Max'); await p.fill('[name=last]', 'Muster'); await p.fill('[name=birth]', '1980-01-01');
     await p.click('[data-act=save-person]');
 
@@ -70,6 +70,47 @@ try {
     assert.equal((await order()).length, before.length - 1);
     await noScroll('Heute');
     if (shots) await p.screenshot({ path: `${shots}/${name}-heute.png` });
+    // Akte: Allergie, Vorerkrankung, Medikationsplan, Arztbrief, Notfall
+    await nav('akte'); await p.click('[data-view=allergies]'); await p.click('[data-act=new-allergy]');
+    await p.fill('[name=name]', 'Penicillin'); await p.selectOption('[name=severity]', 'schwer'); await p.click('[data-act=save-allergy]');
+    await nav('akte'); await p.click('[data-view=illnesses]'); await p.click('[data-act=new-illness]');
+    await p.fill('[name=name]', 'Blinddarm-OP'); await p.click('[data-act=save-illness]');
+
+    await nav('akte'); await p.click('[data-view=meds]');
+    for (const [kind, med, extra] of [['permanent', 'Metformin', { morning: '1', evening: '1' }], ['prn', 'Sumatriptan', { maxDaily: '2' }], ['temp', 'Ibuprofen', { end: '2030-01-05' }]]) {
+      await p.click('[data-act=new-med]'); await p.selectOption('[name=kind]', kind); await p.fill('[name=name]', med);
+      for (const [k, v] of Object.entries(extra)) await p.fill(`[name=${k}]`, v);
+      await p.fill('[name=date]', '2026-01-10'); await noScroll('Medikament'); await p.click('[data-act=save-med]');
+    }
+    assert.match(await p.textContent('#main'), /Metformin[\s\S]*1–0–1–0[\s\S]*Sumatriptan[\s\S]*Ibuprofen/);
+    await p.click('.row:has-text("Metformin") [data-act=edit-med]'); await p.fill('[name=morning]', '2'); await p.click('[data-act=save-med]');
+    await p.click('[data-view=medhistory]'); assert.match(await p.textContent('#main'), /Geändert[\s\S]*1–0–1–0[\s\S]*2–0–1–0/);
+    await nav('akte'); await p.click('[data-view=meds]');
+    const download = async click => { const [d] = await Promise.all([p.waitForEvent('download'), (async () => { await click(); await p.click('#notice a[download]'); })()]); await p.click('[data-act=close-notice]'); return readFile(await d.path()); };
+    assert.equal((await download(() => p.click('[data-act=med-pdf]'))).subarray(0, 5).toString(), '%PDF-');
+
+    await nav('akte'); await p.click('[data-view=letters]'); await p.click('[data-view="letter-new"]');
+    const photo = Buffer.from(await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 900; c.height = 1200; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 1200); x.fillStyle = '#000'; x.font = '60px sans-serif'; x.fillText('Arztbrief', 60, 100); return c.toDataURL('image/jpeg').split(',')[1]; }), 'base64');
+    await p.setInputFiles('#pick', [1, 2].map(n => ({ name: `s${n}.jpg`, mimeType: 'image/jpeg', buffer: photo })));
+    await p.waitForFunction(() => document.querySelectorAll('.page').length === 2);
+    await p.locator('.page [data-act=rotate]').first().click();
+    await p.selectOption('[name=specialty]', 'Rheumatologie'); await p.fill('[name=title]', 'Kontrolle <i>1</i>'); await p.fill('[name=date]', '2026-11-12');
+    await noScroll('Neuer Brief');
+    if (shots) await p.screenshot({ path: `${shots}/${name}-brief.png`, fullPage: true });
+    await p.click('[data-act=save-letter]');
+    await p.waitForSelector('.row:has-text("Kontrolle <i>1</i>")');
+    await p.reload(); await nav('akte'); await p.click('[data-view=letters]'); await p.click('[data-act=open-letter]');
+    const pdf = await download(() => p.click('[data-act=show-letter]'));
+    assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+
+    await nav('today'); await p.click('[data-view=emergency]');
+    const sos = await p.textContent('#main');
+    for (const word of ['Muster', 'Penicillin', 'Metformin', 'Sumatriptan', 'Blinddarm-OP', 'Diabetes', 'Rheumatologie']) assert.ok(sos.includes(word), 'Notfall: ' + word);
+    await noScroll('Notfall');
+    if (shots) await p.screenshot({ path: `${shots}/${name}-notfall.png`, fullPage: true });
+    assert.equal((await download(() => p.click('[data-act=sos-pdf]'))).subarray(0, 5).toString(), '%PDF-');
+    assert.equal((await download(() => p.click('[data-act=sos-card]'))).subarray(0, 5).toString(), '%PDF-');
+
     assert.equal(await p.textContent('#chip'), 'Nur auf diesem Gerät');
     assert.deepEqual(errors, [], name);
 
@@ -83,7 +124,7 @@ try {
   }
 
   // Abgleich mit nachgestelltem Google: ein "Drive" für zwei Geräte
-  const files = new Map(); let account = 'konto-a', next = 0;
+  const files = new Map(), letters = new Map(); let account = 'konto-a', next = 0;
   async function device() {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     await ctx.route(/accounts\.google\.com/, r => r.fulfill({ contentType: 'text/javascript', body:
@@ -94,13 +135,20 @@ try {
       if (req.method() === 'OPTIONS') return send('');
       if (u.pathname.endsWith('/about')) return send({ user: { permissionId: account } });
       if (u.pathname.startsWith('/upload/')) {
-        if (req.method() === 'PATCH') files.set(id, req.postData());
-        else files.set('f' + ++next, req.postData().split('\r\n\r\n')[2].split('\r\n--')[0]);
-        return send({ id: 'f' });
+        if (req.method() === 'PATCH') { files.set(id, req.postData()); return send({ id }); }
+        const parts = req.postDataBuffer().toString('latin1').split('\r\n\r\n'), meta = JSON.parse(parts[1].split('\r\n--')[0]);
+        const body = Buffer.from(parts[2].slice(0, parts[2].lastIndexOf('\r\n--')), 'latin1');
+        const fid = 'f' + ++next;
+        if (meta.appProperties) letters.set(fid, { ...meta, body, trashed: false }); else files.set(fid, body.toString('utf8'));
+        return send({ id: fid });
       }
       if (req.method() === 'POST') return send({ id: 'folder' });
+      if (req.method() === 'PATCH') { letters.get(id).trashed = true; return send({ id }); }
+      if (id && letters.has(id)) return route.fulfill({ contentType: 'application/pdf', headers: { 'access-control-allow-origin': '*' }, body: letters.get(id).body });
       if (id) return send(files.get(id));
-      send({ files: u.searchParams.get('q').includes('folder') ? [] : [...files.keys()].map(id => ({ id })) });
+      const q = u.searchParams.get('q');
+      if (q.includes('appProperties')) return send({ files: [...letters].filter(([, f]) => !f.trashed).map(([id, f]) => ({ id, appProperties: f.appProperties })) });
+      send({ files: q.includes('folder') ? [] : [...files.keys()].map(id => ({ id })) });
     });
     const p = await ctx.newPage(); p.on('dialog', d => d.accept());
     await p.goto(url);
@@ -110,17 +158,41 @@ try {
     return p;
   }
   const chipIs = (p, text) => p.waitForFunction(t => document.querySelector('#chip').textContent === t, text, { timeout: 8000 });
+  const until = async (check, what) => { for (let i = 0; i < 100; i++) { if (check()) return; await new Promise(r => setTimeout(r, 100)); } assert.fail('Zeitüberschreitung: ' + what); };
   const one = await device();
   await chipIs(one, 'In Drive gesichert');
-  await one.fill('[name=first]', 'Erika'); await one.click('[data-act=save-person]');
+  const person = async (p, first) => {
+    await p.click('nav [data-view=akte]'); await p.click('[data-view=person]');
+    await p.fill('[name=first]', first); await p.fill('[name=last]', 'M'); await p.fill('[name=birth]', '1980-01-01'); await p.click('[data-act=save-person]');
+  };
+  await person(one, 'Erika');
   await chipIs(one, 'In Drive gesichert');
   assert.match([...files.values()][0], /Erika/);
   const two = await device();
   await chipIs(two, 'In Drive gesichert');
-  await two.waitForFunction(() => document.querySelector('[name=first]')?.value === 'Erika');
+  await two.click('nav [data-view=akte]');
+  await two.waitForFunction(() => document.querySelector('#main').textContent.includes('Erika'));
+  // Brief auf Gerät 1: genau eine Datei in Drive, Gerät 2 lädt ihn, Löschen → Papierkorb
+  await one.click('nav [data-view=akte]'); await one.click('[data-view=letters]'); await one.click('[data-view="letter-new"]');
+  const jpg = Buffer.from(await one.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 50; c.getContext('2d').fillRect(0, 0, 9, 9); return c.toDataURL('image/jpeg').split(',')[1]; }), 'base64');
+  await one.setInputFiles('#pick', { name: 's.jpg', mimeType: 'image/jpeg', buffer: jpg });
+  await one.waitForSelector('.page');
+  await one.selectOption('[name=specialty]', 'andere'); await one.fill('[name=specialtyOwn]', "Kinder's Praxis"); await one.fill('[name=title]', 'Befund');
+  await one.click('[data-act=save-letter]');
+  await until(() => letters.size === 1 && [...files.values()][0].includes('"driveId"'), 'Brief in Drive');
+  await chipIs(one, 'In Drive gesichert');
+  await two.click('#chip'); await chipIs(two, 'In Drive gesichert');
+  await two.click('nav [data-view=akte]'); await two.click('[data-view=letters]');
+  await two.waitForSelector('.row:has-text("Befund")');
+  assert.equal(letters.size, 1);
+  await one.click('[data-act=open-letter]'); await one.click('[data-act=delete-letter]');
+  await until(() => [...letters.values()][0].trashed && [...files.values()][0].includes('"deleted":true'), 'Papierkorb');
+  await chipIs(one, 'In Drive gesichert');
+  await two.click('#chip');
+  await two.waitForSelector('.row:has-text("Befund")', { state: 'detached' });
   await two.reload(); await chipIs(two, 'In Drive gesichert');
   await one.context().setOffline(true);
-  await one.fill('[name=first]', 'Offline'); await one.click('[data-act=save-person]');
+  await person(one, 'Offline');
   await chipIs(one, 'Offline, noch nicht gesichert');
   await one.context().setOffline(false);
   await chipIs(one, 'In Drive gesichert');

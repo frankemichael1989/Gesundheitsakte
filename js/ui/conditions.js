@@ -2,6 +2,7 @@ import { store } from '../store.js';
 import { alive, upsert, uid } from '../core/model.js';
 import { TEMPLATES, newCondition } from '../core/templates.js';
 import { esc, $, nice } from './dom.js';
+import { currentMeds, doseText } from './meds.js';
 
 const BACKGROUND = [['diagnosis', 'Diagnose'], ['since', 'Seit wann'], ['doctor', 'Behandelnde Praxis'], ['therapies', 'Therapien'], ['history', 'Vorgeschichte'], ['questions', 'Fragen für den Arzt']];
 const TYPES = [['scale', 'Skala 0–10'], ['choice', 'Auswahl (eine)'], ['multi', 'Auswahl (mehrere)'], ['yesno', 'Ja / Nein'], ['number', 'Zahl mit Einheit'], ['text', 'Text']];
@@ -25,6 +26,7 @@ export function renderOne(main, { id }) {
   const entries = alive(store.db.entries).filter(e => e.conditionId === id).sort((a, b) => (a.at < b.at ? 1 : -1));
   main.innerHTML = `<div class="bar"><button class="link" data-act="go" data-view="conditions">‹ Erkrankungen</button></div><h2><span class="dot" style="background:${esc(c.color)}"></span>${esc(c.name)}</h2>
     <div class="card"><h3>Hintergrund</h3>${BACKGROUND.map(([k, l]) => `<label>${l}<textarea rows="${k === 'history' || k === 'questions' ? 3 : 1}" data-bg="${k}">${esc(c.background?.[k])}</textarea></label>`).join('')}<button class="btn full" data-act="save-background">Hintergrund sichern</button></div>
+    <div class="card"><h3>Medikamente aus dem Plan</h3>${currentMeds().filter(m => m.conditionId === c.id).map(m => `<div class="row"><div>${esc(m.name || m.substance)} ${esc(m.strength)}</div><b>${esc(doseText(m))}</b></div>`).join('') || '<p class="sub">Keine zugeordnet (Akte → Medikationsplan).</p>'}</div>
     <div class="card"><h3>Was wird abgefragt?</h3>${c.fields.map((f, i) => `<div class="row"><div>${f.off ? `<s>${esc(f.label)}</s>` : esc(f.label)}</div><div style="white-space:nowrap">${i ? `<button class="chip" data-act="field-up" data-key="${esc(f.key)}" aria-label="nach oben">↑</button> ` : ''}<button class="chip${f.off ? '' : ' on'}" data-act="field-toggle" data-key="${esc(f.key)}">${f.off ? 'aus' : 'an'}</button></div></div>`).join('') || '<p class="sub">Noch keine Abfragen.</p>'}</div>
     <div class="card"><h3>Eigene Abfrage</h3><label>Bezeichnung<input name="flabel" maxlength="60"></label><label>Art<select name="ftype">${TYPES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select></label>
     <label>Antworten (nur bei Auswahl, mit Komma getrennt) oder Einheit (bei Zahl)<input name="foptions"></label><button class="btn full" data-act="add-field">Abfrage hinzufügen</button></div>

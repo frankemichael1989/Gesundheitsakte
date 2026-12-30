@@ -2,6 +2,8 @@
 import { CLIENT_ID, FOLDER_NAME, FILE_NAME } from './config.js';
 import { store } from './store.js';
 import { syncOnce } from './core/sync.js';
+import { syncFiles, pendingFiles } from './core/filesync.js';
+import { files } from './files.js';
 
 const API = 'https://www.googleapis.com/';
 let running = false, again = false, timer = null, problem = null;
@@ -19,10 +21,13 @@ export function status() {
   if (running) return ['Gleiche ab …', ''];
   if (problem) return [problem.label, 'warn'];
   if (store.get('connected') !== '1') return ['Nicht verbunden', 'warn'];
-  if (!navigator.onLine) return [store.dirty ? 'Offline, noch nicht gesichert' : 'Offline', 'warn'];
-  return store.dirty || !store.get('lastSync') ? ['Noch nicht gesichert', 'warn'] : ['In Drive gesichert', 'ok'];
+  const open = store.dirty || pendingFiles(store.db);
+  if (!navigator.onLine) return [open ? 'Offline, noch nicht gesichert' : 'Offline', 'warn'];
+  return open || !store.get('lastSync') ? ['Noch nicht gesichert', 'warn'] : ['In Drive gesichert', 'ok'];
 }
 export const lastError = () => problem?.message || '';
+/** Briefe, deren Datei in Drive nicht mehr zu finden ist. */
+export let missingLetters = [];
 
 function getToken() {
   return new Promise((resolve, reject) => {
@@ -52,21 +57,41 @@ async function search(query) {
   const q = encodeURIComponent(query + ' and trashed=false');
   return (await (await call(`drive/v3/files?q=${q}&fields=files(id)&orderBy=createdTime`)).json()).files || [];
 }
-async function folder() {
-  const found = await search(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder'`);
+const FOLDER = 'application/vnd.google-apps.folder';
+const quote = s => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+async function folder(name = FOLDER_NAME, parent) {
+  const found = await search(`name='${quote(name)}' and mimeType='${FOLDER}'` + (parent ? ` and '${parent}' in parents` : ''));
   if (found.length) return found[0].id;
-  return (await (await call('drive/v3/files?fields=id', { method: 'POST', headers: json, body: JSON.stringify({ name: FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' }) })).json()).id;
+  const meta = { name, mimeType: FOLDER, ...(parent ? { parents: [parent] } : {}) };
+  return (await (await call('drive/v3/files?fields=id', { method: 'POST', headers: json, body: JSON.stringify(meta) })).json()).id;
+}
+async function multipart(meta, content, type) {
+  const b = 'ga' + Date.now();
+  const body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: ${type}\r\n\r\n`, content, `\r\n--${b}--`]);
+  return (await (await call('upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body })).json()).id;
 }
 const api = {
   account: async () => (await (await call('drive/v3/about?fields=user(permissionId)')).json()).user.permissionId,
   list: async () => (await search(`name='${FILE_NAME}'`)).map(f => f.id),
   read: async id => (await call(`drive/v3/files/${id}?alt=media`)).text(),
   write: async (id, text) => { await call(`upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: json, body: text }); },
-  create: async text => {
-    const b = 'ga' + Date.now(), meta = JSON.stringify({ name: FILE_NAME, parents: [await folder()] });
-    const body = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${text}\r\n--${b}--`;
-    await call('upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body });
+  create: async text => { await multipart({ name: FILE_NAME, parents: [await folder()] }, text, 'application/json; charset=UTF-8'); },
+  listLetters: async () => {
+    const q = encodeURIComponent("appProperties has { key='ga' and value='letter' } and trashed=false"), out = new Map();
+    let page = '';
+    do {
+      const r = await (await call(`drive/v3/files?q=${q}&pageSize=1000&fields=nextPageToken,files(id,appProperties)${page}`)).json();
+      for (const f of r.files || []) out.set(f.appProperties.letterId, f.id);
+      page = r.nextPageToken ? '&pageToken=' + encodeURIComponent(r.nextPageToken) : '';
+    } while (page);
+    return out;
   },
+  upload: async (letter, blob) => {
+    const parent = await folder(letter.specialty, await folder('Arztbriefe', await folder()));
+    return multipart({ name: `Arztbrief ${letter.date} ${letter.specialty} ${letter.id}.pdf`, parents: [parent], appProperties: { ga: 'letter', letterId: letter.id } }, blob, 'application/pdf');
+  },
+  download: async id => (await call(`drive/v3/files/${id}?alt=media`)).blob(),
+  trash: async id => { await call(`drive/v3/files/${id}`, { method: 'PATCH', headers: json, body: JSON.stringify({ trashed: true }) }); },
 };
 
 export async function sync(interactive = false) {
@@ -84,6 +109,7 @@ export async function sync(interactive = false) {
     problem = null; onStatus();
     const before = JSON.stringify(store.db);
     await syncOnce({ api, local: store.local });
+    ({ missing: missingLetters } = await syncFiles({ api, db: () => store.db, files, change: fn => store.change(fn) }));
     store.set('lastSync', String(Date.now()));
     changed = before !== JSON.stringify(store.db);
   } catch (e) {

@@ -7,19 +7,29 @@ import * as today from './today.js';
 import * as entry from './entry.js';
 import * as conditions from './conditions.js';
 import * as settings from './settings.js';
+import * as akte from './akte.js';
+import * as meds from './meds.js';
+import * as letters from './letters.js';
+import * as emergency from './emergency.js';
 
 const main = $('#main');
-const VIEWS = { today: today.render, entry: entry.render, day: entry.renderDay, conditions: conditions.renderList, condition: conditions.renderOne, settings: settings.render };
+const VIEWS = { today: today.render, entry: entry.render, day: entry.renderDay, conditions: conditions.renderList, condition: conditions.renderOne, settings: settings.render,
+  akte: akte.render, person: akte.renderPerson, allergies: akte.renderAllergies, allergy: akte.renderAllergy, illnesses: akte.renderIllnesses, illness: akte.renderIllness,
+  meds: meds.render, med: meds.renderForm, medhistory: meds.renderHistory, letters: letters.render, 'letter-new': letters.renderNew, letter: letters.renderOne, emergency: emergency.render };
 const FORMS = ['entry', 'day'];
+const AKTE = ['person', 'allergies', 'allergy', 'illnesses', 'illness', 'meds', 'med', 'medhistory', 'letters', 'letter-new', 'letter'];
+let typed = false; // ungesicherte Eingaben: dann nicht durch einen Abgleich neu zeichnen
 let view = 'today', params = {}, previous = ['today', {}];
 
 function draw() {
+  typed = false;
   VIEWS[view](main, params);
-  $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.view === (view === 'condition' ? 'conditions' : FORMS.includes(view) ? previous[0] : view)));
+  $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.view === (view === 'condition' ? 'conditions' : AKTE.includes(view) ? 'akte' : view === 'emergency' ? 'today' : FORMS.includes(view) ? previous[0] : view)));
 }
 function go(next, p = {}) {
   if (FORMS.includes(next)) previous = [view, params];
   if (next !== 'today') today.leave();
+  if (view === 'letter-new') letters.leave();
   view = next; params = p; draw(); scrollTo(0, 0);
 }
 const back = () => go(...previous);
@@ -29,11 +39,11 @@ function chip() {
 }
 
 const actions = {
-  ...today.actions, ...entry.actions, ...conditions.actions, ...settings.actions,
-  go: el => { go(el.dataset.view); return false; },
+  ...today.actions, ...entry.actions, ...conditions.actions, ...settings.actions, ...akte.actions, ...meds.actions, ...letters.actions, ...emergency.actions,
+  go: el => { go(el.dataset.view, el.dataset.id ? { id: el.dataset.id } : {}); return false; },
   back: () => { back(); return false; },
   sync: () => { if (status()[0] === 'Nur auf diesem Gerät') go('settings'); else sync(true); return false; },
-  pick: el => { pick(el); return false; },
+  pick: el => { pick(el); typed = true; return false; },
   day: () => { go('day'); return false; },
   entry: el => { go('entry', { conditionId: el.dataset.id }); return false; },
   'edit-entry': el => { go('entry', { conditionId: params.id, entryId: el.dataset.id }); return false; },
@@ -57,18 +67,24 @@ const actions = {
   },
 };
 
-document.addEventListener('click', e => {
+main.addEventListener('input', () => { typed = true; });
+document.addEventListener('click', async e => {
   const tab = e.target.closest('nav button');
   if (tab) return go(tab.dataset.view);
   const el = e.target.closest('[data-act]');
   if (!el) return;
   // Aktionen zeichnen danach neu, außer sie geben false zurück oder haben die Ansicht gewechselt.
   const at = [view, params];
-  if (actions[el.dataset.act](el, { main, params, go, back }) !== false && view === at[0] && params === at[1]) draw();
+  let result = actions[el.dataset.act](el, { main, params, go, back });
+  if (result instanceof Promise) { // Doppeltipp darf nichts doppelt speichern
+    el.disabled = true;
+    try { result = await result; } catch (error) { alert('Das hat nicht geklappt: ' + error.message); result = false; } finally { el.disabled = false; }
+  }
+  if (result !== false && view === at[0] && params === at[1]) draw();
 });
 
 store.onChange = () => { chip(); syncSoon(); };
-setStatusListener(changed => { chip(); if (changed && !FORMS.includes(view)) draw(); });
+setStatusListener(changed => { chip(); if (changed && !typed && !FORMS.includes(view) && view !== 'letter-new') draw(); });
 addEventListener('online', () => sync());
 addEventListener('offline', chip);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });

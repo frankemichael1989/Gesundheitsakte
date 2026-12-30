@@ -1,5 +1,6 @@
 // Daten auf dem Gerät. Alle Schlüssel beginnen mit "ga.", weil andere Apps unter derselben Adresse laufen.
 import { emptyDb } from './core/model.js';
+import { files } from './files.js';
 
 const get = k => localStorage.getItem('ga.' + k);
 const set = (k, v) => v == null ? localStorage.removeItem('ga.' + k) : localStorage.setItem('ga.' + k, v);
@@ -33,7 +34,8 @@ export const store = {
     setDirty: v => set('dirty', v ? '1' : null),
     getRev: () => store.rev,
   },
-  wipe() {
+  async wipe() {
+    await files.clear();
     Object.keys(localStorage).filter(k => k.startsWith('ga.') && k !== 'ga.cid').forEach(k => localStorage.removeItem(k));
     this.db = emptyDb();
   },

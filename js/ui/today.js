@@ -3,6 +3,7 @@ import { alive, upsert, uid } from '../core/model.js';
 import { reconcile, move } from '../core/layout.js';
 import { esc, $$, localDay, localTime, yesterday, nice } from './dom.js';
 import { unitOf } from './fields.js';
+import { currentMeds, doseText } from './meds.js';
 
 let editing = false;
 const MEASURE = { diabetes: ['glucose', 'Blutzucker'], blutdruck: ['sys', 'Blutdruck'], herz: ['weightDaily', 'Gewicht'] };
@@ -41,6 +42,8 @@ function tiles() {
       out.set('value:' + c.id, { title, body: `<div class="big">${esc(value)}</div><div class="sub">${esc(e ? `${unitOf(f || {}, store.db.settings)} · ${nice(e.at)}, ${e.at.slice(11)}` : 'noch kein Wert')}</div>` });
     }
   }
+  const meds = currentMeds();
+  if (meds.length) out.set('meds', { title: 'Medikamente', body: meds.map(m => `<div class="row"><div>${esc(m.name || m.substance)}</div><b>${esc(doseText(m))}</b></div>`).join('') });
   const questions = activeConditions().filter(c => c.background?.questions);
   if (questions.length) out.set('questions', { title: 'Fragen für den Arzt', body: questions.map(c => `<p class="sub" style="white-space:pre-wrap"><b>${esc(c.name)}:</b> ${esc(c.background.questions)}</p>`).join('') });
   return out;
@@ -56,6 +59,7 @@ export function render(main) {
   const available = tiles(), list = items(available), hidden = list.filter(i => i.hidden);
   main.innerHTML = `<div class="bar"><div><div class="sub">${esc(new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }))}</div><h2>Heute</h2></div>
     <button class="link" data-act="arrange">${editing ? 'Fertig' : 'Anordnen'}</button></div>
+    <button class="btn sos full" data-act="go" data-view="emergency" style="margin:0 0 11px">✚ Notfall</button>
     <div class="grid${editing ? ' editing' : ''}">${list.filter(i => !i.hidden).map(i => {
       const t = available.get(i.id);
       return `<section class="card tile ${i.size}" data-id="${esc(i.id)}"><h3>${t.title}</h3>${t.body}${editing

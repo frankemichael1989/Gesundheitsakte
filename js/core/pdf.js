@@ -101,3 +101,22 @@ export async function docPdf(lib, person, title, blocks) {
   all.forEach((p, i) => p.drawText(`Seite ${i + 1} von ${all.length} · Stand ${new Date().toLocaleDateString('de-DE')} · Selbstauskunft`, { x: M, y: 20, size: 8, font: s.font }));
   return s.doc.save();
 }
+
+/** Notfallkarte zum Ausschneiden (85 × 55 mm). sections: {title, items: string[]}, wichtigste zuerst. */
+export async function cardPdf(lib, person, sections) {
+  const s = await setup(lib), page = s.doc.addPage(A4), w = 241, h = 156, size = 7, step = 8.6;
+  const boxes = [[M, A4[1] - M - h], [M + w + 8, A4[1] - M - h]];
+  for (const [x, y] of boxes) page.drawRectangle({ x, y, width: w, height: h, borderWidth: 0.6, borderDashArray: [3, 3], borderColor: lib.rgb(0, 0, 0) });
+  const lines = [{ text: 'NOTFALLKARTE', bold: true }, ...wrap(personLine(person), s.bold, size, w - 12).map(text => ({ text, bold: true }))];
+  for (const sec of sections.filter(x => x.items.length)) {
+    lines.push({ text: clean(sec.title), bold: true });
+    for (const item of sec.items) lines.push(...wrap(item, s.font, size, w - 12).map(text => ({ text })));
+  }
+  const perBox = Math.floor((h - 10) / step), room = perBox * boxes.length;
+  if (lines.length > room) lines.splice(room - 1, lines.length, { text: 'UNVOLLSTÄNDIG – weitere Angaben in der App', bold: true });
+  lines.forEach((l, i) => {
+    const [x, y] = boxes[Math.floor(i / perBox)];
+    page.drawText(l.text, { x: x + 6, y: y + h - 6 - ((i % perBox) + 1) * step, size, font: l.bold ? s.bold : s.font });
+  });
+  return s.doc.save();
+}
