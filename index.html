@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gesundheitsakte</title>
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>Gesundheitsakte</h1><button id="chip" type="button" data-act="sync">…</button></header>
+<nav>
+  <button type="button" data-view="today"><i>◉</i>Heute</button>
+  <button type="button" data-view="conditions"><i>✚</i>Erkrankungen</button>
+  <button type="button" data-view="settings"><i>⚙</i>Einstellungen</button>
+</nav>
+<main id="main"></main>
+<div id="notice" hidden></div>
+<script type="module" src="js/ui/app.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</body>
+</html>
